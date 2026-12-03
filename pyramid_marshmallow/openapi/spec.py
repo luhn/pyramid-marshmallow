@@ -134,65 +134,41 @@ def split_docstring(docstring):
     return summary, docs, parsed or dict()
 
 
-def set_request_body(spec, op, view):
-    op["requestBody"] = {
-        "content": {
-            "application/json": {
-                "schema": ensure_schema(view["validate"]),
-            },
-        },
-    }
-
-
-def set_query_params(spec, op, view):
-    op["parameters"].append(
-        {
-            "in": "query",
-            "schema": ensure_schema(view["validate"]),
-        }
-    )
-
-
-def set_response_body(spec, op, view):
-    op["responses"]["200"] = {
-        "description": "",
-        "content": {
-            "application/json": {
-                "schema": ensure_schema(view["marshal"]),
-            },
-        },
-    }
-
-
-def set_url_params(spec, op, view):
-    context = view["context"]
-    if not context:
-        return
-    params = getattr(context, "__params__", [])
-    for param in params:
-        param["in"] = "path"
-        param["required"] = True
-    op["parameters"].extend(params)
-
-
-def set_tag(spec, op, view):
-    context = view["context"]
-    if not context:
-        return
-    tag = getattr(context, "__tag__", None)
-    if not tag:
-        return
-    if isinstance(tag, dict):
-        # Cheating and using the private variable spec._tags
-        if not any(x["name"] == tag["name"] for x in spec._tags):
-            spec.tag(tag)
-        tag_name = tag["name"]
-    else:
-        tag_name = tag
-    op.setdefault("tags", []).append(tag_name)
-
-
 def create_spec(registry, zone=None, merge=None):
+    """
+    Generate an OpenAPI spec from the views registered with a Pyramid
+    application.
+
+    Each view found by :func:`list_paths` becomes an operation.  The
+    operation's summary and description come from the view callable's
+    docstring.  The view's ``validate`` schema describes the query
+    parameters for ``GET`` views and the request body otherwise, and its
+    ``marshal`` schema describes the response body.  Path parameters and
+    tags come from the context's ``__params__`` and ``__tag__`` attributes.
+    The YAML section of the docstring is then merged over the operation,
+    followed by the view's ``api_spec`` argument.
+
+    The spec is configured with these settings:
+
+    - ``openapi.title``, ``openapi.version`` and ``openapi.openapi_version``
+      (required):  The spec's title, API version and OpenAPI version.
+    - ``openapi.plugin``:  The dotted name of the apispec marshmallow plugin
+      class.  Defaults to ``apispec.ext.marshmallow.MarshmallowPlugin``.
+    - ``openapi.plugin_hook``:  The dotted name of a function called as
+      ``hook(registry, spec, marshmallow_plugin)`` before any paths are
+      added.
+    - ``openapi.merge``:  YAML files to merge into the spec, as a list or a
+      comma-separated string.  See :func:`merge_spec`.
+
+    :param registry:  The Pyramid application registry.
+    :param zone:  If given, include only the views whose ``api_zone``
+        matches it.
+    :param merge:  A YAML file, or a list of them, to merge into the spec
+        before those in the ``openapi.merge`` setting.
+    :returns:  The spec, as a dict.
+    :raises ValueError:  If a required setting is missing.
+
+    """
     settings = registry.settings
     REQUIRED_SETTINGS = [
         "openapi.title",
@@ -234,15 +210,15 @@ def create_spec(registry, zone=None, merge=None):
             op["summary"] = summary
         if descr:
             op["description"] = descr
-        set_url_params(spec, op, view)
+        _set_url_params(spec, op, view)
         if "validate" in view:
             if method == "get":
-                set_query_params(spec, op, view)
+                _set_query_params(spec, op, view)
             else:
-                set_request_body(spec, op, view)
+                _set_request_body(spec, op, view)
         if "marshal" in view:
-            set_response_body(spec, op, view)
-        set_tag(spec, op, view)
+            _set_response_body(spec, op, view)
+        _set_tag(spec, op, view)
         final_op = utils.deepupdate(op, user_op)
         final_op = utils.deepupdate(final_op, view.get("api_spec", dict()))
 
@@ -255,6 +231,64 @@ def create_spec(registry, zone=None, merge=None):
 
     json = spec.to_dict()
     return _perform_merges(json, merge, settings.get("openapi.merge"))
+
+
+def _set_request_body(spec, op, view):
+    op["requestBody"] = {
+        "content": {
+            "application/json": {
+                "schema": ensure_schema(view["validate"]),
+            },
+        },
+    }
+
+
+def _set_query_params(spec, op, view):
+    op["parameters"].append(
+        {
+            "in": "query",
+            "schema": ensure_schema(view["validate"]),
+        }
+    )
+
+
+def _set_response_body(spec, op, view):
+    op["responses"]["200"] = {
+        "description": "",
+        "content": {
+            "application/json": {
+                "schema": ensure_schema(view["marshal"]),
+            },
+        },
+    }
+
+
+def _set_url_params(spec, op, view):
+    context = view["context"]
+    if not context:
+        return
+    params = getattr(context, "__params__", [])
+    for param in params:
+        param["in"] = "path"
+        param["required"] = True
+    op["parameters"].extend(params)
+
+
+def _set_tag(spec, op, view):
+    context = view["context"]
+    if not context:
+        return
+    tag = getattr(context, "__tag__", None)
+    if not tag:
+        return
+    if isinstance(tag, dict):
+        # Cheating and using the private variable spec._tags
+        if not any(x["name"] == tag["name"] for x in spec._tags):
+            spec.tag(tag)
+        tag_name = tag["name"]
+    else:
+        tag_name = tag
+    op.setdefault("tags", []).append(tag_name)
 
 
 def _perform_merges(json, mergefile, merge_setting):
