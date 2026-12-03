@@ -7,7 +7,15 @@ from bs4 import BeautifulSoup
 from pyramid import testing
 
 from pyramid_marshmallow.openapi.spec import ISpecGenerator
-from pyramid_marshmallow.openapi.views import html_view, json_view, yaml_view
+from pyramid_marshmallow.openapi.views import (
+    _inject_params,
+    add_openapi_html_view,
+    add_openapi_json_view,
+    add_openapi_yaml_view,
+    html_view,
+    json_view,
+    yaml_view,
+)
 
 SPEC = {
     "openapi": "3.0.2",
@@ -73,3 +81,64 @@ class TestYamlView(_ViewTest):
         response = self.call()
         assert response.content_type == "text/yaml"
         assert yaml.safe_load(response.text) == SPEC
+
+
+class TestInjectParams:
+    def test_call(self):
+        def view(request, zone=None, merge=None):
+            return request, zone, merge
+
+        wrapper = _inject_params(view, zone="public", merge=["a.yaml"])
+        assert wrapper("request") == ("request", "public", ["a.yaml"])
+
+    def test_defaults(self):
+        def view(request, zone=None, merge=None):
+            return request, zone, merge
+
+        wrapper = _inject_params(view)
+        assert wrapper("request") == ("request", None, None)
+
+    def test_wraps(self):
+        def view(request, zone=None, merge=None):
+            """Docstring."""
+
+        wrapper = _inject_params(view)
+        assert wrapper.__name__ == "view"
+        assert wrapper.__doc__ == "Docstring."
+        assert wrapper.__module__ == __name__
+        assert wrapper.__wrapped__ is view
+
+
+@pytest.mark.parametrize(
+    "directive, view",
+    [
+        (add_openapi_json_view, json_view),
+        (add_openapi_html_view, html_view),
+        (add_openapi_yaml_view, yaml_view),
+    ],
+)
+class TestDirectives:
+    @pytest.fixture(autouse=True)
+    def _setup(self):
+        self.config = Mock()
+
+    def test_add_view(self, directive, view):
+        directive(
+            self.config, zone="public", merge=["a.yaml"], route_name="spec"
+        )
+        [wrapper], kwargs = self.config.add_view.call_args
+        assert wrapper.func is view
+        assert wrapper.keywords == {"zone": "public", "merge": ["a.yaml"]}
+        assert kwargs == {"route_name": "spec"}
+
+    def test_defaults(self, directive, view):
+        directive(self.config)
+        [wrapper], kwargs = self.config.add_view.call_args
+        assert wrapper.func is view
+        assert wrapper.keywords == {"zone": None, "merge": None}
+        assert kwargs == {}
+
+    def test_positional_args_rejected(self, directive, view):
+        with pytest.raises(TypeError):
+            directive(self.config, "public")
+        self.config.add_view.assert_not_called()

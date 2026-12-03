@@ -19,15 +19,14 @@ def _inject_params(view, zone=None, merge=None):
     return wrapper
 
 
-def add_openapi_json_view(config, zone=None, merge=None, *args, **kwargs):
+def add_openapi_json_view(config, *, zone=None, merge=None, **kwargs):
     """
     Add a view that returns the JSON spec with the given zone and mergefiles.
-    Additional args are passed to `Configuration.add_view`.
+    Additional keyword args are passed to `Configuration.add_view`.
 
     """
     config.add_view(
         _inject_params(json_view, zone=zone, merge=merge),
-        *args,
         **kwargs,
     )
 
@@ -43,15 +42,15 @@ def json_view(request, zone=None, merge=None):
     )
 
 
-def add_openapi_html_view(config, zone=None, merge=None, *args, **kwargs):
+def add_openapi_html_view(config, *, zone=None, merge=None, **kwargs):
     """
     Add a view that returns a redoc page for a spec with the given zone and
-    mergefiles.  Additional args are passed to `Configuration.add_view`.
+    mergefiles.  Additional keyword args are passed to
+    `Configuration.add_view`.
 
     """
     config.add_view(
         _inject_params(html_view, zone=zone, merge=merge),
-        *args,
         **kwargs,
     )
 
@@ -65,15 +64,14 @@ def html_view(request, zone=None, merge=None):
     )
 
 
-def add_openapi_yaml_view(config, zone=None, merge=None, *args, **kwargs):
+def add_openapi_yaml_view(config, *, zone=None, merge=None, **kwargs):
     """
     Add a view that returns a YAML spec with the given zone and mergefiles.
-    Additional args are passed to `Configuration.add_view`.
+    Additional keyword args are passed to `Configuration.add_view`.
 
     """
     config.add_view(
         _inject_params(yaml_view, zone=zone, merge=merge),
-        *args,
         **kwargs,
     )
 
