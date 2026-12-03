@@ -1,12 +1,15 @@
 import json
+from unittest.mock import Mock
 
 import pytest
 import yaml
+from apispec.ext.marshmallow import MarshmallowPlugin
 from bs4 import BeautifulSoup
 from marshmallow import Schema, fields
 from pyramid.config import Configurator
 
 from pyramid_marshmallow.openapi.spec import (
+    create_spec,
     generate_html,
     generate_yaml,
     list_paths,
@@ -443,3 +446,339 @@ class TestGenerateYaml:
             },
         }
         assert yaml.safe_load(self.call(spec)) == spec
+
+
+class WidgetSchema(Schema):
+    id = fields.Integer()
+    name = fields.String()
+
+
+class TestCreateSpec:
+    SETTINGS = {
+        "openapi.title": "Widget API",
+        "openapi.version": "1.0.0",
+        "openapi.openapi_version": "3.0.2",
+    }
+
+    @pytest.fixture(autouse=True)
+    def _setup(self, tmp_path):
+        self.tmp_path = tmp_path
+        self.config = Configurator(settings=dict(self.SETTINGS))
+        self.config.include("pyramid_marshmallow")
+
+    def call(self, **kwargs):
+        self.config.commit()
+        return create_spec(self.config.registry, **kwargs)
+
+    def add_view(self, view, path="/widgets", **kwargs):
+        name = path + repr(kwargs.get("request_method"))
+        self.config.add_route(name, path)
+        self.config.add_view(view, route_name=name, **kwargs)
+
+    def write(self, contents, name="merge.yaml"):
+        path = self.tmp_path / name
+        path.write_text(contents)
+        return str(path)
+
+    @pytest.mark.parametrize("key", list(SETTINGS))
+    def test_required_settings(self, key):
+        del self.config.registry.settings[key]
+        with pytest.raises(ValueError, match=key):
+            self.call()
+
+    def test_settings(self):
+        spec = self.call()
+        assert spec["openapi"] == "3.0.2"
+        assert spec["info"] == {"title": "Widget API", "version": "1.0.0"}
+
+    def test_no_views(self):
+        assert self.call()["paths"] == {}
+
+    def test_default_operation(self):
+        def view(request):
+            pass
+
+        self.add_view(view)
+        assert self.call()["paths"] == {
+            "/widgets": {
+                "get": {
+                    "parameters": [],
+                    "responses": {"200": {"description": ""}},
+                },
+            },
+        }
+
+    def test_docstring(self):
+        def view(request):
+            """
+            List widgets.
+
+            Returns every widget.
+
+            """
+
+        self.add_view(view)
+        op = self.call()["paths"]["/widgets"]["get"]
+        assert op["summary"] == "List widgets."
+        assert op["description"] == "Returns every widget."
+
+    def test_query_params(self):
+        def view(request):
+            pass
+
+        self.add_view(view, validate=WidgetSchema, request_method="GET")
+        op = self.call()["paths"]["/widgets"]["get"]
+        assert "requestBody" not in op
+        assert op["parameters"] == [
+            {
+                "in": "query",
+                "name": "id",
+                "required": False,
+                "schema": {"type": "integer"},
+            },
+            {
+                "in": "query",
+                "name": "name",
+                "required": False,
+                "schema": {"type": "string"},
+            },
+        ]
+
+    def test_request_body(self):
+        def view(request):
+            pass
+
+        self.add_view(view, validate=WidgetSchema, request_method="POST")
+        spec = self.call()
+        op = spec["paths"]["/widgets"]["post"]
+        assert op["parameters"] == []
+        assert op["requestBody"] == {
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/Widget"},
+                },
+            },
+        }
+        assert "Widget" in spec["components"]["schemas"]
+
+    def test_response_body(self):
+        def view(request):
+            pass
+
+        self.add_view(view, marshal=WidgetSchema, renderer="json")
+        op = self.call()["paths"]["/widgets"]["get"]
+        assert op["responses"] == {
+            "200": {
+                "description": "",
+                "content": {
+                    "application/json": {
+                        "schema": {"$ref": "#/components/schemas/Widget"},
+                    },
+                },
+            },
+        }
+
+    def test_url_params(self):
+        class Context:
+            __path__ = "/widgets/{widgetId}"
+            __params__ = [{"name": "widgetId", "schema": {"type": "integer"}}]
+
+        def view(request):
+            pass
+
+        self.config.add_view(view, context=Context)
+        op = self.call()["paths"]["/widgets/{widgetId}/"]["get"]
+        assert op["parameters"] == [
+            {
+                "name": "widgetId",
+                "schema": {"type": "integer"},
+                "in": "path",
+                "required": True,
+            },
+        ]
+
+    def test_tag_name(self):
+        class Context:
+            __path__ = "/widgets"
+            __tag__ = "widgets"
+
+        def view(request):
+            pass
+
+        self.config.add_view(view, context=Context)
+        spec = self.call()
+        assert spec["paths"]["/widgets/"]["get"]["tags"] == ["widgets"]
+        assert "tags" not in spec
+
+    def test_tag_dict(self):
+        tag = {"name": "widgets", "description": "Things."}
+
+        class Container:
+            __path__ = "/widgets"
+            __tag__ = tag
+
+        class Item:
+            __path__ = "/widgets/{widgetId}"
+            __tag__ = tag
+
+        def view(request):
+            pass
+
+        self.config.add_view(view, context=Container)
+        self.config.add_view(view, context=Item)
+        spec = self.call()
+        assert spec["tags"] == [tag]
+        assert spec["paths"]["/widgets/"]["get"]["tags"] == ["widgets"]
+        assert spec["paths"]["/widgets/{widgetId}/"]["get"]["tags"] == [
+            "widgets"
+        ]
+
+    def test_no_context_attributes(self):
+        class Context:
+            __path__ = "/widgets"
+
+        def view(request):
+            pass
+
+        self.config.add_view(view, context=Context)
+        op = self.call()["paths"]["/widgets/"]["get"]
+        assert op["parameters"] == []
+        assert "tags" not in op
+
+    def test_docstring_yaml_merged(self):
+        def view(request):
+            """
+            Create a widget.
+            ---
+            responses:
+                "201":
+                    description: Created.
+            """
+
+        self.add_view(
+            view,
+            validate=WidgetSchema,
+            marshal=WidgetSchema,
+            request_method="POST",
+        )
+        op = self.call()["paths"]["/widgets"]["post"]
+        assert op["responses"]["201"] == {"description": "Created."}
+        assert "200" in op["responses"]
+        assert "requestBody" in op
+
+    def test_api_spec_merged_over_docstring(self):
+        def view(request):
+            """
+            List widgets.
+            ---
+            summary: From YAML.
+            deprecated: true
+            """
+
+        self.add_view(
+            view, api_spec={"summary": "From api_spec.", "tags": ["x"]}
+        )
+        op = self.call()["paths"]["/widgets"]["get"]
+        assert op["summary"] == "From api_spec."
+        assert op["deprecated"] is True
+        assert op["tags"] == ["x"]
+
+    def test_custom_response_suppresses_default(self):
+        def view(request):
+            """
+            ---
+            responses:
+                "204":
+                    description: No content.
+            """
+
+        self.add_view(view)
+        op = self.call()["paths"]["/widgets"]["get"]
+        assert op["responses"] == {"204": {"description": "No content."}}
+
+    def test_multiple_methods(self):
+        def view(request):
+            pass
+
+        self.add_view(view, request_method=("GET", "POST"))
+        assert set(self.call()["paths"]["/widgets"]) == {"get", "post"}
+
+    ## Test `zone` argument
+
+    def test_zone_no_zone_set(self):
+        def view(request):
+            pass
+
+        self.add_view(view, path="/public", api_zone="public")
+        self.add_view(view, path="/admin", api_zone="admin")
+        self.add_view(view, path="/none")
+        assert set(self.call()["paths"]) == {"/public", "/admin", "/none"}
+
+    @pytest.mark.parametrize(
+        "zone, expected", [("public", "/public"), ("admin", "/admin")]
+    )
+    def test_zone_filter(self, zone, expected):
+        def view(request):
+            pass
+
+        self.add_view(view, path="/public", api_zone="public")
+        self.add_view(view, path="/admin", api_zone="admin")
+        self.add_view(view, path="/none")
+        assert list(self.call(zone=zone)["paths"]) == [expected]
+
+    ## Test `merge_argument`
+
+    def test_merge_argument(self):
+        mergefile = self.write("info:\n    description: My API\n")
+        assert self.call(merge=mergefile)["info"]["description"] == "My API"
+
+    def test_merge_argument_list(self):
+        first = self.write("info:\n    description: First\n", "a.yaml")
+        second = self.write("info:\n    termsOfService: Terms\n", "b.yaml")
+        info = self.call(merge=[first, second])["info"]
+        assert info["description"] == "First"
+        assert info["termsOfService"] == "Terms"
+
+    def test_merge_setting_string(self):
+        first = self.write("info:\n    description: First\n", "a.yaml")
+        second = self.write("info:\n    termsOfService: Terms\n", "b.yaml")
+        self.config.registry.settings["openapi.merge"] = f"{first}, {second}"
+        info = self.call()["info"]
+        assert info["description"] == "First"
+        assert info["termsOfService"] == "Terms"
+
+    def test_merge_setting_list(self):
+        mergefile = self.write("info:\n    description: My API\n")
+        self.config.registry.settings["openapi.merge"] = [mergefile]
+        assert self.call()["info"]["description"] == "My API"
+
+    def test_merge_setting_applied_after_argument(self):
+        argument = self.write("info:\n    description: Arg\n", "a.yaml")
+        setting = self.write("info:\n    description: Setting\n", "b.yaml")
+        self.config.registry.settings["openapi.merge"] = setting
+        spec = self.call(merge=argument)
+        assert spec["info"]["description"] == "Setting"
+
+    ## Test plugins
+
+    def test_plugin_hook(self):
+        calls = []
+
+        def hook(registry, spec, plugin):
+            calls.append((registry, plugin))
+            spec.components.schema("Widget", schema=WidgetSchema)
+
+        self.config.registry.settings["openapi.plugin_hook"] = hook
+        spec = self.call()
+        [(registry, plugin)] = calls
+        assert registry is self.config.registry
+        assert type(plugin) is MarshmallowPlugin
+        assert "Widget" in spec["components"]["schemas"]
+
+    def test_plugin(self):
+        plugin = Mock(wraps=MarshmallowPlugin)
+        self.config.registry.settings["openapi.plugin"] = plugin
+        self.call()
+        plugin.assert_called_once_with(
+            schema_name_resolver=schema_name_resolver
+        )

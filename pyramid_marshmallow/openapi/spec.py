@@ -13,7 +13,7 @@ try:
         resolve_schema_cls,
         resolve_schema_instance,
     )
-except ImportError:
+except ImportError:  # pragma: no cover
     raise ImportError(
         "You must have the `apispec` package installed to use this feature.  "
         "You can install it with `pip install pyramid_marshmallow[openapi]."
