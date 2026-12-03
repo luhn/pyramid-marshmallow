@@ -1,6 +1,6 @@
+import importlib.resources
 import json
 
-import pkg_resources
 from pyramid.path import DottedNameResolver
 
 from pyramid_marshmallow import ensure_schema
@@ -286,7 +286,7 @@ def merge_spec(spec, mergefile):
     """
     if ":" in mergefile:
         module, _, path = mergefile.partition(":")
-        fh = pkg_resources.resource_stream(module, path)
+        fh = importlib.resources.files(module).joinpath(path).open()
     else:
         fh = open(mergefile)
     with fh:
