@@ -356,7 +356,11 @@ class SpecGenerator:
         self.create_spec = create_spec
 
     def __call__(self, zone, merge):
-        return self._call(zone, tuple(merge) if merge else tuple())
+        if not merge:
+            merge = ()
+        elif isinstance(merge, str):
+            merge = (merge,)
+        return self._call(zone, tuple(merge))
 
     @functools.lru_cache
     def _call(self, zone, merge):
