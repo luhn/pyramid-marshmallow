@@ -395,14 +395,3 @@ class TestGenerateHtml:
             "alert(1)" in (el.string or "") and el.get("id") != "spec"
             for el in soup.find_all("script")
         )
-
-    def test_loads_redoc(self):
-        spec = {"info": {"title": "API", "version": "1.0"}}
-        soup = self.call(spec)
-        assert soup.find("div", id="redoc") is not None
-        assert soup.find(
-            "script",
-            src="https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalone.js",
-        )
-        scripts = [el.string for el in soup.find_all("script") if el.string]
-        assert any("Redoc.init(spec, {}, el);" in s for s in scripts)

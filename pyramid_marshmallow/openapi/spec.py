@@ -331,14 +331,12 @@ HTML_TEMPLATE = """
     <body>
         <div id="redoc"></div>
         <script type="text/json" id="spec">{spec}</script>
-        <script src="https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalon\
-e.js"></script>
-        <script>
-            window.addEventListener('load', function() {{
-                var el = document.getElementById('redoc');
-                var spec = JSON.parse(document.getElementById('spec').text);
-                Redoc.init(spec, {{}}, el);
-            }});
+        <script type="module">
+            import {{ init }} from "https://cdn.redoc.ly/redoc/v3.x/bundles/\
+redoc.standalone.js";
+            const el = document.getElementById("redoc");
+            const spec = JSON.parse(document.getElementById("spec").text);
+            init(spec, {{}}, el);
         </script>
     </body>
 </html>
