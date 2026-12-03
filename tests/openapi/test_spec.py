@@ -1,8 +1,12 @@
+import json
+
 import pytest
+from bs4 import BeautifulSoup
 from marshmallow import Schema, fields
 from pyramid.config import Configurator
 
 from pyramid_marshmallow.openapi.spec import (
+    generate_html,
     list_paths,
     merge_spec,
     schema_name_resolver,
@@ -336,3 +340,45 @@ class TestMergeSpec:
             "openapi": "3.0.2",
             "servers": [{"url": "https://example.com"}],
         }
+
+
+class TestGenerateHtml:
+    def call(self, spec):
+        return BeautifulSoup(generate_html(spec), "html.parser")
+
+    def test_title(self):
+        spec = {"info": {"title": "Widget API", "version": "1.2.3"}}
+        assert self.call(spec).title.string == "Widget API 1.2.3"
+
+    def test_embeds_spec(self):
+        spec = {
+            "openapi": "3.0.2",
+            "info": {"title": "Widget API", "version": "1.2.3"},
+            "paths": {"/widgets": {"get": {"summary": "List widgets."}}},
+        }
+        el = self.call(spec).find("script", id="spec")
+        assert el["type"] == "text/json"
+        assert json.loads(el.string) == spec
+
+    def test_spec_keys_sorted(self):
+        spec = {
+            "paths": {},
+            "info": {"version": "1.0", "title": "API"},
+            "openapi": "3.0.2",
+        }
+        el = self.call(spec).find("script", id="spec")
+        assert el.string == (
+            '{"info": {"title": "API", "version": "1.0"}, '
+            '"openapi": "3.0.2", "paths": {}}'
+        )
+
+    def test_loads_redoc(self):
+        spec = {"info": {"title": "API", "version": "1.0"}}
+        soup = self.call(spec)
+        assert soup.find("div", id="redoc") is not None
+        assert soup.find(
+            "script",
+            src="https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalone.js",
+        )
+        scripts = [el.string for el in soup.find_all("script") if el.string]
+        assert any("Redoc.init(spec, {}, el);" in s for s in scripts)
