@@ -726,6 +726,30 @@ class TestCreateSpec:
         self.add_view(view, path="/none")
         assert list(self.call(zone=zone)["paths"]) == [expected]
 
+    def test_zone_excludes_empty_paths(self):
+        # Regression:  Paths with no views in the zone used to be included
+        # in the spec with no operations.
+        def view(request):
+            pass
+
+        self.add_view(view, path="/admin", api_zone="admin")
+        self.add_view(view, path="/none")
+        assert self.call(zone="public")["paths"] == {}
+
+    def test_zone_partial_path(self):
+        def view(request):
+            pass
+
+        self.add_view(
+            view, path="/widgets", request_method="GET", api_zone="public"
+        )
+        self.add_view(
+            view, path="/widgets", request_method="POST", api_zone="admin"
+        )
+        paths = self.call(zone="public")["paths"]
+        assert list(paths) == ["/widgets"]
+        assert list(paths["/widgets"]) == ["get"]
+
     ## Test `merge_argument`
 
     def test_merge_argument(self):
