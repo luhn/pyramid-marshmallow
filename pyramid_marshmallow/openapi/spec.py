@@ -345,17 +345,22 @@ class SpecGenerator:
     """
     Generate and cache specs for the given registry.
 
+    :param registry:  The Pyramid application registry.
+    :param create_spec:  The function used to generate each spec.  Defaults
+        to :func:`create_spec`.
+
     """
 
-    def __init__(self, registry):
+    def __init__(self, registry, create_spec=create_spec):
         self.registry = registry
+        self.create_spec = create_spec
 
     def __call__(self, zone, merge):
         return self._call(zone, tuple(merge) if merge else tuple())
 
     @functools.lru_cache
     def _call(self, zone, merge):
-        return create_spec(self.registry, zone=zone, merge=merge)
+        return self.create_spec(self.registry, zone=zone, merge=merge)
 
 
 def generate_html(spec):

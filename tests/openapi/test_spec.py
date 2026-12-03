@@ -8,7 +8,6 @@ from bs4 import BeautifulSoup
 from marshmallow import Schema, fields
 from pyramid.config import Configurator
 
-from pyramid_marshmallow.openapi import spec as spec_module
 from pyramid_marshmallow.openapi.spec import (
     SpecGenerator,
     create_spec,
@@ -812,11 +811,12 @@ class TestCreateSpec:
 
 class TestSpecGenerator:
     @pytest.fixture(autouse=True)
-    def _setup(self, monkeypatch):
+    def _setup(self):
         self.create_spec = Mock(side_effect=self._create_spec)
         self.specs = []
-        monkeypatch.setattr(spec_module, "create_spec", self.create_spec)
-        self.generator = SpecGenerator(sentinel.registry)
+        self.generator = SpecGenerator(
+            sentinel.registry, create_spec=self.create_spec
+        )
 
     def _create_spec(self, registry, zone, merge):
         spec = {"zone": zone}
@@ -866,7 +866,9 @@ class TestSpecGenerator:
         assert self.create_spec.call_count == 2
 
     def test_cache_per_generator(self):
-        other = SpecGenerator(sentinel.other_registry)
+        other = SpecGenerator(
+            sentinel.other_registry, create_spec=self.create_spec
+        )
         first = self.generator("public", None)
         second = other("public", None)
         assert first is not second
@@ -874,3 +876,6 @@ class TestSpecGenerator:
         self.create_spec.assert_called_with(
             sentinel.other_registry, zone="public", merge=()
         )
+
+    def test_default_create_spec(self):
+        assert SpecGenerator(sentinel.registry).create_spec is create_spec
