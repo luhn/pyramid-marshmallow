@@ -4,6 +4,7 @@ from pyramid.config import Configurator
 
 from pyramid_marshmallow.openapi.spec import (
     list_paths,
+    merge_spec,
     schema_name_resolver,
     split_docstring,
 )
@@ -254,3 +255,84 @@ class TestSplitDocstring:
         ---
         """
         assert self.call(docstring) == ("Get a widget.", None, {})
+
+
+class TestMergeSpec:
+    @pytest.fixture(autouse=True)
+    def _setup(self, tmp_path):
+        self.tmp_path = tmp_path
+
+    def write(self, contents, name="merge.yaml"):
+        path = self.tmp_path / name
+        path.write_text(contents)
+        return str(path)
+
+    def test_file_path(self):
+        mergefile = self.write("info:\n    description: My API\n")
+        spec = {"info": {"title": "API", "version": "1.0"}}
+        assert merge_spec(spec, mergefile) == {
+            "info": {
+                "title": "API",
+                "version": "1.0",
+                "description": "My API",
+            },
+        }
+
+    def test_package_resource(self):
+        spec = {"info": {"title": "API", "version": "1.0"}}
+        assert merge_spec(spec, "tests.pkgs.mergespec:merge.yaml") == {
+            "info": {
+                "title": "API",
+                "version": "1.0",
+                "description": "My API",
+            },
+        }
+
+    def test_merge_overrides_spec(self):
+        mergefile = self.write("info:\n    title: Overridden\n")
+        spec = {"info": {"title": "API", "version": "1.0"}}
+        assert merge_spec(spec, mergefile) == {
+            "info": {"title": "Overridden", "version": "1.0"},
+        }
+
+    def test_deep_merge(self):
+        mergefile = self.write(
+            """
+            paths:
+                /widgets:
+                    get:
+                        tags:
+                            - widgets
+            """
+        )
+        spec = {
+            "paths": {
+                "/widgets": {
+                    "get": {"summary": "List widgets."},
+                    "post": {"summary": "Create a widget."},
+                },
+                "/gadgets": {"get": {"summary": "List gadgets."}},
+            },
+        }
+        assert merge_spec(spec, mergefile) == {
+            "paths": {
+                "/widgets": {
+                    "get": {"summary": "List widgets.", "tags": ["widgets"]},
+                    "post": {"summary": "Create a widget."},
+                },
+                "/gadgets": {"get": {"summary": "List gadgets."}},
+            },
+        }
+
+    def test_lists_replaced(self):
+        mergefile = self.write("tags:\n    - name: gadgets\n")
+        spec = {"tags": [{"name": "widgets"}]}
+        assert merge_spec(spec, mergefile) == {"tags": [{"name": "gadgets"}]}
+
+    def test_new_top_level_keys(self):
+        mergefile = self.write("servers:\n    - url: https://example.com\n")
+        spec = {"openapi": "3.0.2"}
+        assert merge_spec(spec, mergefile) == {
+            "openapi": "3.0.2",
+            "servers": [{"url": "https://example.com"}],
+        }

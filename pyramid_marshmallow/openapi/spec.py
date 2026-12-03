@@ -271,11 +271,19 @@ def _perform_merges(json, mergefile, merge_setting):
     else:
         merges.extend(merge_setting)
     for mergefile in merges:
-        json = merge(json, mergefile)
+        json = merge_spec(json, mergefile)
     return json
 
 
-def merge(spec, mergefile):
+def merge_spec(spec, mergefile):
+    """
+    Load a YAML file and deep merge it into the spec.  ``mergefile`` may be a
+    filesystem path or a package resource in the form ``package:path``.
+
+    Nested dictionaries are merged recursively; any other values from the
+    merge file, including lists, replace those in the spec.
+
+    """
     if ":" in mergefile:
         module, _, path = mergefile.partition(":")
         fh = pkg_resources.resource_stream(module, path)
