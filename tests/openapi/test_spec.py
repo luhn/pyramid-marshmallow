@@ -1,12 +1,14 @@
 import json
 
 import pytest
+import yaml
 from bs4 import BeautifulSoup
 from marshmallow import Schema, fields
 from pyramid.config import Configurator
 
 from pyramid_marshmallow.openapi.spec import (
     generate_html,
+    generate_yaml,
     list_paths,
     merge_spec,
     schema_name_resolver,
@@ -395,3 +397,49 @@ class TestGenerateHtml:
             "alert(1)" in (el.string or "") and el.get("id") != "spec"
             for el in soup.find_all("script")
         )
+
+
+class TestGenerateYaml:
+    def call(self, spec):
+        return generate_yaml(spec)
+
+    def test_output(self):
+        spec = {
+            "openapi": "3.0.2",
+            "info": {"title": "Widget API", "version": "1.0"},
+            "tags": [{"name": "widgets"}],
+        }
+        assert self.call(spec) == (
+            "openapi: 3.0.2\n"
+            "info:\n"
+            "  title: Widget API\n"
+            "  version: '1.0'\n"
+            "tags:\n"
+            "- name: widgets\n"
+        )
+
+    def test_preserves_key_order(self):
+        spec = {"paths": {}, "openapi": "3.0.2", "info": {}}
+        keys = [line.split(":")[0] for line in self.call(spec).splitlines()]
+        assert keys == ["paths", "openapi", "info"]
+
+    def test_round_trip(self):
+        spec = {
+            "openapi": "3.0.2",
+            "info": {
+                "title": "Widget API",
+                "version": "1.0",
+                "description": "Multi-line\ndescription: with colons",
+            },
+            "paths": {
+                "/widgets/{id}": {
+                    "get": {
+                        "responses": {
+                            "200": {"description": "OK"},
+                            "404": {"description": "Not found"},
+                        },
+                    },
+                },
+            },
+        }
+        assert yaml.safe_load(self.call(spec)) == spec
