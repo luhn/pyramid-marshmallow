@@ -372,6 +372,30 @@ class TestGenerateHtml:
             '"openapi": "3.0.2", "paths": {}}'
         )
 
+    def test_title_escaped(self):
+        spec = {"info": {"title": "<b>Widgets</b> & Co", "version": "<1>"}}
+        soup = self.call(spec)
+        assert soup.title.string == "<b>Widgets</b> & Co <1>"
+        assert soup.find("b") is None
+
+    def test_spec_escaped(self):
+        spec = {
+            "info": {
+                "title": "API",
+                "version": "1.0",
+                "description": "</script><script>alert(1)</script> & <!--",
+            },
+        }
+        html = generate_html(spec)
+        assert "</script><script>alert(1)" not in html
+        assert "<!--" not in html
+        soup = BeautifulSoup(html, "html.parser")
+        assert json.loads(soup.find("script", id="spec").string) == spec
+        assert not any(
+            "alert(1)" in (el.string or "") and el.get("id") != "spec"
+            for el in soup.find_all("script")
+        )
+
     def test_loads_redoc(self):
         spec = {"info": {"title": "API", "version": "1.0"}}
         soup = self.call(spec)

@@ -1,3 +1,4 @@
+import html
 import importlib.resources
 import json
 
@@ -295,10 +296,18 @@ def merge_spec(spec, mergefile):
 
 
 def generate_html(spec):
-    data = json.dumps(spec, sort_keys=True)
+    # Escape characters that could close the <script> tag or otherwise be
+    # interpreted as HTML.  These can only appear inside JSON strings, where
+    # the \\u escapes are equivalent.
+    data = (
+        json.dumps(spec, sort_keys=True)
+        .replace("&", "\\u0026")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+    )
     return HTML_TEMPLATE.format(
-        title=spec["info"]["title"],
-        version=spec["info"]["version"],
+        title=html.escape(spec["info"]["title"]),
+        version=html.escape(spec["info"]["version"]),
         spec=data,
     )
 
