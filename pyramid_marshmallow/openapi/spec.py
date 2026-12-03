@@ -298,7 +298,7 @@ def _perform_merges(json, mergefile, merge_setting):
     elif isinstance(mergefile, str):
         merges = [mergefile]
     else:
-        merges = mergefile
+        merges = list(mergefile)
     if not merge_setting:
         pass
     elif isinstance(merge_setting, str):
