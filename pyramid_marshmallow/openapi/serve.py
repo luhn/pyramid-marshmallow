@@ -4,8 +4,8 @@ import hupper
 import waitress
 from pyramid.config import Configurator
 
-from . import ISpecGenerator, SpecGenerator
 from .cli import base_parser, import_app
+from .spec import ISpecGenerator, SpecGenerator
 
 parser = base_parser()
 parser.add_argument(

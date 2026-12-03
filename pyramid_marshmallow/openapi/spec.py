@@ -1,8 +1,10 @@
+import functools
 import html
 import importlib.resources
 import json
 
 from pyramid.path import DottedNameResolver
+from zope.interface import Interface, implementer
 
 from pyramid_marshmallow import ensure_schema
 
@@ -327,6 +329,33 @@ def merge_spec(spec, mergefile):
     with fh:
         to_merge = yaml.safe_load(fh)
     return utils.deepupdate(spec, to_merge)
+
+
+class ISpecGenerator(Interface):
+    """
+    Interface for a simple callable that returns the spec.
+
+    """
+
+    def __call__(zone, merge): ...
+
+
+@implementer(ISpecGenerator)
+class SpecGenerator:
+    """
+    Generate and cache specs for the given registry.
+
+    """
+
+    def __init__(self, registry):
+        self.registry = registry
+
+    def __call__(self, zone, merge):
+        return self._call(zone, tuple(merge) if merge else tuple())
+
+    @functools.lru_cache
+    def _call(self, zone, merge):
+        return create_spec(self.registry, zone=zone, merge=merge)
 
 
 def generate_html(spec):

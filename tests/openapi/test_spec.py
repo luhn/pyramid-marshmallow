@@ -1,5 +1,5 @@
 import json
-from unittest.mock import Mock
+from unittest.mock import Mock, sentinel
 
 import pytest
 import yaml
@@ -8,7 +8,9 @@ from bs4 import BeautifulSoup
 from marshmallow import Schema, fields
 from pyramid.config import Configurator
 
+from pyramid_marshmallow.openapi import spec as spec_module
 from pyramid_marshmallow.openapi.spec import (
+    SpecGenerator,
     create_spec,
     generate_html,
     generate_yaml,
@@ -805,4 +807,70 @@ class TestCreateSpec:
         self.call()
         plugin.assert_called_once_with(
             schema_name_resolver=schema_name_resolver
+        )
+
+
+class TestSpecGenerator:
+    @pytest.fixture(autouse=True)
+    def _setup(self, monkeypatch):
+        self.create_spec = Mock(side_effect=self._create_spec)
+        self.specs = []
+        monkeypatch.setattr(spec_module, "create_spec", self.create_spec)
+        self.generator = SpecGenerator(sentinel.registry)
+
+    def _create_spec(self, registry, zone, merge):
+        spec = {"zone": zone}
+        self.specs.append(spec)
+        return spec
+
+    def test_call(self):
+        result = self.generator("public", ["a.yaml", "b.yaml"])
+        self.create_spec.assert_called_once_with(
+            sentinel.registry, zone="public", merge=("a.yaml", "b.yaml")
+        )
+        assert result is self.specs[0]
+
+    @pytest.mark.parametrize("merge", [None, [], ()])
+    def test_no_merge(self, merge):
+        self.generator(None, merge)
+        self.create_spec.assert_called_once_with(
+            sentinel.registry, zone=None, merge=()
+        )
+
+    def test_cached(self):
+        first = self.generator("public", ["a.yaml"])
+        second = self.generator("public", ["a.yaml"])
+        assert first is second
+        assert self.create_spec.call_count == 1
+
+    def test_cached_empty_merge(self):
+        first = self.generator(None, None)
+        second = self.generator(None, [])
+        assert first is second
+        assert self.create_spec.call_count == 1
+
+    @pytest.mark.parametrize(
+        "args",
+        [
+            ("admin", ["a.yaml"]),
+            ("public", ["b.yaml"]),
+            ("public", ["a.yaml", "b.yaml"]),
+            ("public", None),
+            (None, ["a.yaml"]),
+        ],
+    )
+    def test_cache_key(self, args):
+        first = self.generator("public", ["a.yaml"])
+        second = self.generator(*args)
+        assert first is not second
+        assert self.create_spec.call_count == 2
+
+    def test_cache_per_generator(self):
+        other = SpecGenerator(sentinel.other_registry)
+        first = self.generator("public", None)
+        second = other("public", None)
+        assert first is not second
+        assert self.create_spec.call_count == 2
+        self.create_spec.assert_called_with(
+            sentinel.other_registry, zone="public", merge=()
         )
