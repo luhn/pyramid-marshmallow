@@ -2,7 +2,6 @@ import json
 
 import pytest
 import yaml
-from bs4 import BeautifulSoup
 from pyramid.config import Configurator
 from webtest import TestApp
 
@@ -196,7 +195,7 @@ class TestSpecViews:
         spec = self.app.get("/spec.json").json
         response = self.app.get("/spec.html")
         assert response.content_type == "text/html"
-        soup = BeautifulSoup(response.text, "html.parser")
+        soup = response.html
         assert soup.title.string == "Widgets 1.0.0"
         assert json.loads(soup.find("script", id="spec").string) == spec
 

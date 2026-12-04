@@ -1,6 +1,5 @@
 import pytest
 import yaml
-from bs4 import BeautifulSoup
 from webtest import TestApp
 
 from pyramid_marshmallow.openapi.cli.serve import create_wsgi_app, parser
@@ -23,7 +22,7 @@ class TestCreateWsgiApp:
     def test_index(self):
         response = self.app().get("/")
         assert response.content_type == "text/html"
-        soup = BeautifulSoup(response.text, "html.parser")
+        soup = response.html
         assert soup.title.string == "Widgets 1.0.0"
 
     def test_json(self):
