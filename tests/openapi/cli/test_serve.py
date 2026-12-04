@@ -3,7 +3,7 @@ import yaml
 from bs4 import BeautifulSoup
 from webtest import TestApp
 
-from pyramid_marshmallow.openapi.serve import create_wsgi_app, parser
+from pyramid_marshmallow.openapi.cli.serve import create_wsgi_app, parser
 from tests.pkgs import cliapp
 
 

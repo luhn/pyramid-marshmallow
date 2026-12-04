@@ -4,7 +4,7 @@ import pytest
 import yaml
 from bs4 import BeautifulSoup
 
-from pyramid_marshmallow.openapi.generate import generate, parser
+from pyramid_marshmallow.openapi.cli.generate import generate, parser
 
 APP = "tests.pkgs.cliapp:app"
 INI = """\

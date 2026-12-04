@@ -4,8 +4,8 @@ import hupper
 import waitress
 from pyramid.config import Configurator
 
-from .cli import base_parser, import_app
-from .spec import ISpecGenerator, SpecGenerator
+from ..spec import ISpecGenerator, SpecGenerator
+from .base import base_parser, import_app
 
 parser = base_parser()
 parser.add_argument(
@@ -25,7 +25,7 @@ def main():
     args = parser.parse_args()
     if args.watch:
         reloader = hupper.start_reloader(
-            "pyramid_marshmallow.openapi.serve.main",
+            "pyramid_marshmallow.openapi.cli.serve.main",
             shutdown_interval=10,
         )
         if args.merge:

@@ -4,8 +4,8 @@ import threading
 
 import hupper
 
-from .cli import base_parser, import_app
-from .spec import create_spec, generate_html, generate_yaml
+from ..spec import create_spec, generate_html, generate_yaml
+from .base import base_parser, import_app
 
 parser = base_parser()
 parser.add_argument(
@@ -30,7 +30,7 @@ def main():
             )
             return 1
         reloader = hupper.start_reloader(
-            "pyramid_marshmallow.openapi.generate.main",
+            "pyramid_marshmallow.openapi.cli.generate.main",
             shutdown_interval=10,
         )
         if args.merge:

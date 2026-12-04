@@ -54,8 +54,8 @@ coverage = [
 Homepage = "https://github.com/luhn/pyramid-marshmallow"
 
 [project.scripts]
-generate-spec = "pyramid_marshmallow.openapi.generate:main"
-serve-spec = "pyramid_marshmallow.openapi.serve:main"
+generate-spec = "pyramid_marshmallow.openapi.cli.generate:main"
+serve-spec = "pyramid_marshmallow.openapi.cli.serve:main"
 
 [build-system]
 requires = [

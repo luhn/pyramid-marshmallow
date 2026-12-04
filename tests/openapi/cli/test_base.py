@@ -3,7 +3,7 @@ import os.path
 
 import pytest
 
-from pyramid_marshmallow.openapi.cli import (
+from pyramid_marshmallow.openapi.cli.base import (
     base_parser,
     import_app,
     import_attr,
