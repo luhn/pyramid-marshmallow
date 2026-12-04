@@ -44,6 +44,20 @@ jobs:
       - name: Running tests
         run: pytest tests -v
 
+  coverage:
+    runs-on: ubuntu-latest
+    name: Coverage
+    steps:
+      - uses: actions/checkout@v6
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+      - name: Install
+        run: pip install .[testing,openapi,coverage] "pyramid>=2"
+      - name: Coverage
+        run: pytest tests --cov --cov-report=term
+
   lint:
     runs-on: ubuntu-latest
     name: Lint
