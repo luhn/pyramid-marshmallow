@@ -1,5 +1,4 @@
 import json
-import os
 import sys
 import threading
 
@@ -65,4 +64,4 @@ def generate(args):
 
 
 if __name__ == "__main__":
-    os.exit(generate())
+    sys.exit(main())

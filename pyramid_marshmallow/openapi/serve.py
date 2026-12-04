@@ -1,4 +1,4 @@
-import os
+import sys
 
 import hupper
 import waitress
@@ -68,4 +68,4 @@ def create_wsgi_app(args, registry):
 
 
 if __name__ == "__main__":
-    os.exit(serve())
+    sys.exit(main())
