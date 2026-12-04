@@ -41,7 +41,7 @@ jobs:
           fi
           pip install .[testing,openapi] $EXTRAS
       - name: Running tests
-        run: pytest tests -v
+        run: pytest tests -v --run-slow
 
   coverage:
     runs-on: ubuntu-latest
@@ -55,7 +55,7 @@ jobs:
       - name: Install
         run: pip install .[testing,openapi,coverage] "pyramid>=2"
       - name: Coverage
-        run: pytest tests --cov --cov-report=term
+        run: pytest tests --run-slow --cov --cov-report=term
 
   lint:
     runs-on: ubuntu-latest

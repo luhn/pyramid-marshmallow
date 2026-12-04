@@ -13,7 +13,7 @@ test: lint
 	pytest tests
 
 coverage:
-	pytest tests --cov --cov-report=term --cov-report=html
+	pytest tests --run-slow --cov --cov-report=term --cov-report=html
 
 build:
 	rm -r dist/ || true

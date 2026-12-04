@@ -11,6 +11,9 @@ import pytest
 import yaml
 from bs4 import BeautifulSoup
 
+# These run the installed commands in subprocesses, so they are slow.
+pytestmark = pytest.mark.slow
+
 APP = "tests.pkgs.cliapp:app"
 ROOT = Path(__file__).resolve().parents[3]
 ENV = {**os.environ, "PYTHONPATH": str(ROOT)}
