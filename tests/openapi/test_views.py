@@ -9,7 +9,6 @@ from pyramid.util import takes_one_arg
 
 from pyramid_marshmallow.openapi.spec import ISpecGenerator
 from pyramid_marshmallow.openapi.views import (
-    _inject_params,
     add_openapi_html_view,
     add_openapi_json_view,
     add_openapi_yaml_view,
@@ -84,41 +83,6 @@ class TestYamlView(_ViewTest):
         assert yaml.safe_load(response.text) == SPEC
 
 
-class TestInjectParams:
-    def test_call(self):
-        def view(request, zone=None, merge=None):
-            return request, zone, merge
-
-        wrapper = _inject_params(view, zone="public", merge=["a.yaml"])
-        assert wrapper("request") == ("request", "public", ["a.yaml"])
-
-    def test_defaults(self):
-        def view(request, zone=None, merge=None):
-            return request, zone, merge
-
-        wrapper = _inject_params(view)
-        assert wrapper("request") == ("request", None, None)
-
-    def test_wraps(self):
-        def view(request, zone=None, merge=None):
-            """Docstring."""
-
-        wrapper = _inject_params(view)
-        assert wrapper.__name__ == "view"
-        assert wrapper.__doc__ == "Docstring."
-        assert wrapper.__module__ == __name__
-        assert wrapper.__wrapped__ is view
-
-    def test_request_only(self):
-        # Pyramid must call the wrapper with only the request.  On PyPy it
-        # can't tell that a `functools.partial` takes only the request.
-        def view(request, zone=None, merge=None):
-            pass
-
-        wrapper = _inject_params(view, zone="public")
-        assert takes_one_arg(wrapper, argname="request")
-
-
 @pytest.mark.parametrize(
     "directive, view",
     [
@@ -166,6 +130,13 @@ class TestDirectives:
         assert wrapper.__wrapped__ is view
         assert kwargs == {"api_zone": False}
         assert self.call_wrapper() == (None, None)
+
+    def test_request_only(self, directive, view):
+        # Pyramid must call the view with only the request.  On PyPy it can't
+        # tell that a `functools.partial` takes only the request.
+        directive(self.mock_config)
+        [wrapper], _ = self.mock_config.add_view.call_args
+        assert takes_one_arg(wrapper, argname="request")
 
     def test_api_zone_override(self, directive, view):
         directive(self.mock_config, api_zone="docs")
