@@ -751,6 +751,15 @@ class TestCreateSpec:
         assert list(paths) == ["/widgets"]
         assert list(paths["/widgets"]) == ["get"]
 
+    @pytest.mark.parametrize("zone", [None, "public"])
+    def test_zone_excluded(self, zone):
+        def view(request):
+            pass
+
+        self.add_view(view, path="/public", api_zone="public")
+        self.add_view(view, path="/hidden", api_zone=False)
+        assert list(self.call(zone=zone)["paths"]) == ["/public"]
+
     ## Test `merge_argument`
 
     def test_merge_argument(self):

@@ -180,8 +180,7 @@ class TestSpecViews:
         assert response.headers["Content-Type"] == "application/json"
         spec = response.json
         assert spec["info"] == {"title": "Widgets", "version": "1.0.0"}
-        assert "/widgets" in spec["paths"]
-        assert "/widgets/{id}" in spec["paths"]
+        assert list(spec["paths"]) == ["/widgets", "/widgets/{id}"]
         assert spec["paths"]["/widgets"]["get"]["summary"] == "List widgets."
         assert (
             spec["paths"]["/widgets/{id}"]["delete"]["summary"]

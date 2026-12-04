@@ -164,7 +164,7 @@ def create_spec(registry, zone=None, merge=None):
 
     :param registry:  The Pyramid application registry.
     :param zone:  If given, include only the views whose ``api_zone``
-        matches it.
+        matches it.  Views with ``api_zone=False`` are always excluded.
     :param merge:  A YAML file, or a list of them, to merge into the spec
         before those in the ``openapi.merge`` setting.
     :returns:  The spec, as a dict.
@@ -201,7 +201,10 @@ def create_spec(registry, zone=None, merge=None):
         plugin_hook = name_resolver.maybe_resolve(plugin_hook)
         plugin_hook(registry, spec, marshmallow_plugin)
     for path, method, view in list_paths(registry.introspector):
-        if zone is not None and zone != view.get("api_zone"):
+        api_zone = view.get("api_zone")
+        if api_zone is False:
+            continue
+        if zone is not None and zone != api_zone:
             continue
         summary, descr, user_op = split_docstring(view["callable"].__doc__)
         op = {

@@ -7,6 +7,7 @@ from .views import (
 
 
 def includeme(config):
+    config.include("pyramid_marshmallow")
     config.registry.registerUtility(
         SpecGenerator(config.registry),
         ISpecGenerator,

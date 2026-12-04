@@ -129,14 +129,19 @@ class TestDirectives:
         [wrapper], kwargs = self.config.add_view.call_args
         assert wrapper.func is view
         assert wrapper.keywords == {"zone": "public", "merge": ["a.yaml"]}
-        assert kwargs == {"route_name": "spec"}
+        assert kwargs == {"route_name": "spec", "api_zone": False}
 
     def test_defaults(self, directive, view):
         directive(self.config)
         [wrapper], kwargs = self.config.add_view.call_args
         assert wrapper.func is view
         assert wrapper.keywords == {"zone": None, "merge": None}
-        assert kwargs == {}
+        assert kwargs == {"api_zone": False}
+
+    def test_api_zone_override(self, directive, view):
+        directive(self.config, api_zone="docs")
+        _, kwargs = self.config.add_view.call_args
+        assert kwargs == {"api_zone": "docs"}
 
     def test_positional_args_rejected(self, directive, view):
         with pytest.raises(TypeError):

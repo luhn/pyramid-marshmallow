@@ -279,6 +279,9 @@ Tag each endpoint by setting `api_zone` in `Configuration.add_view` or `@view_co
 By default, all endpoints regardless of zone will be added to the spec.
 Set the `--zone` flag in `generate-spec` to only put endpoints assigned to that zone in the spec.
 
+Set `api_zone=False` to exclude an endpoint from the spec entirely, regardless of zone.
+Views added with `add_openapi_json_view`, `add_openapi_html_view` and `add_openapi_yaml_view` are excluded by default.
+
 ## Prior Art
 
 [pyramid-apispec](https://pypi.org/project/pyramid-apispec/) allows you to augment view callable docstrings with OpenAPI definitions and can reference Marshmallow schemas with the apispec Marshmallow plugin.
