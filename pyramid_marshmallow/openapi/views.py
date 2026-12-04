@@ -10,12 +10,18 @@ def _inject_params(view, zone=None, merge=None):
     """
     Add `zone` and `merge` arguments to given view callable.
 
-    Originally I was using `functools.partial` directly, but Pyramid would
-    complain unless I added `functools.update_wrapper`.
+    This is a plain function rather than `functools.partial`.  Pyramid
+    inspects the view's signature to decide whether to call it with
+    `(request)` or `(context, request)`, and on PyPy it can't see through a
+    partial, so it would pass the context as `request` and the request as
+    `zone`.
 
     """
-    wrapper = functools.partial(view, zone=zone, merge=merge)
-    functools.update_wrapper(wrapper, view)
+
+    @functools.wraps(view)
+    def wrapper(request):
+        return view(request, zone=zone, merge=merge)
+
     return wrapper
 
 

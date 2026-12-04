@@ -5,6 +5,7 @@ import pytest
 import yaml
 from bs4 import BeautifulSoup
 from pyramid import testing
+from pyramid.util import takes_one_arg
 
 from pyramid_marshmallow.openapi.spec import ISpecGenerator
 from pyramid_marshmallow.openapi.views import (
@@ -108,6 +109,15 @@ class TestInjectParams:
         assert wrapper.__module__ == __name__
         assert wrapper.__wrapped__ is view
 
+    def test_request_only(self):
+        # Pyramid must call the wrapper with only the request.  On PyPy it
+        # can't tell that a `functools.partial` takes only the request.
+        def view(request, zone=None, merge=None):
+            pass
+
+        wrapper = _inject_params(view, zone="public")
+        assert takes_one_arg(wrapper, argname="request")
+
 
 @pytest.mark.parametrize(
     "directive, view",
@@ -120,30 +130,49 @@ class TestInjectParams:
 class TestDirectives:
     @pytest.fixture(autouse=True)
     def _setup(self):
-        self.config = Mock()
+        self.mock_config = Mock()
+        self.request = testing.DummyRequest()
+        config = testing.setUp(request=self.request)
+        self.generator = Mock(return_value=SPEC)
+        config.registry.registerUtility(self.generator, ISpecGenerator)
+        yield
+        testing.tearDown()
+
+    def call_wrapper(self):
+        """
+        Call the view passed to `add_view` and return the arguments it passed
+        to the spec generator.
+
+        """
+        [wrapper], _ = self.mock_config.add_view.call_args
+        wrapper(self.request)
+        return self.generator.call_args.args
 
     def test_add_view(self, directive, view):
         directive(
-            self.config, zone="public", merge=["a.yaml"], route_name="spec"
+            self.mock_config,
+            zone="public",
+            merge=["a.yaml"],
+            route_name="spec",
         )
-        [wrapper], kwargs = self.config.add_view.call_args
-        assert wrapper.func is view
-        assert wrapper.keywords == {"zone": "public", "merge": ["a.yaml"]}
+        [wrapper], kwargs = self.mock_config.add_view.call_args
+        assert wrapper.__wrapped__ is view
         assert kwargs == {"route_name": "spec", "api_zone": False}
+        assert self.call_wrapper() == ("public", ["a.yaml"])
 
     def test_defaults(self, directive, view):
-        directive(self.config)
-        [wrapper], kwargs = self.config.add_view.call_args
-        assert wrapper.func is view
-        assert wrapper.keywords == {"zone": None, "merge": None}
+        directive(self.mock_config)
+        [wrapper], kwargs = self.mock_config.add_view.call_args
+        assert wrapper.__wrapped__ is view
         assert kwargs == {"api_zone": False}
+        assert self.call_wrapper() == (None, None)
 
     def test_api_zone_override(self, directive, view):
-        directive(self.config, api_zone="docs")
-        _, kwargs = self.config.add_view.call_args
+        directive(self.mock_config, api_zone="docs")
+        _, kwargs = self.mock_config.add_view.call_args
         assert kwargs == {"api_zone": "docs"}
 
     def test_positional_args_rejected(self, directive, view):
         with pytest.raises(TypeError):
-            directive(self.config, "public")
-        self.config.add_view.assert_not_called()
+            directive(self.mock_config, "public")
+        self.mock_config.add_view.assert_not_called()
