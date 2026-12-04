@@ -765,6 +765,45 @@ class TestCreateSpec:
         op = self.call()["paths"]["/widgets"]["get"]
         assert op["operationId"] == "override"
 
+    def test_operation_id_duplicate(self):
+        def view(request):
+            pass
+
+        self.add_view(view, path="/a", api_operation_id="dup")
+        self.add_view(view, path="/b", api_operation_id="dup")
+        with pytest.raises(ValueError, match="Duplicate operation ID 'dup'"):
+            self.call()
+
+    def test_operation_id_duplicate_from_api_spec(self):
+        def view(request):
+            pass
+
+        self.add_view(view, path="/a", api_operation_id="dup")
+        self.add_view(view, path="/b", api_spec={"operationId": "dup"})
+        with pytest.raises(ValueError, match="Duplicate operation ID"):
+            self.call()
+
+    def test_operation_id_duplicate_from_docstring(self):
+        def view(request):
+            """
+            ---
+            operationId: dup
+            """
+
+        self.add_view(view, path="/a")
+        self.add_view(view, path="/b")
+        with pytest.raises(ValueError, match="Duplicate operation ID"):
+            self.call()
+
+    def test_operation_id_duplicate_across_zones(self):
+        def view(request):
+            pass
+
+        self.add_view(view, path="/a", api_zone="public", api_operation_id="x")
+        self.add_view(view, path="/b", api_zone="admin", api_operation_id="x")
+        assert list(self.call(zone="public")["paths"]) == ["/a"]
+        assert list(self.call(zone="admin")["paths"]) == ["/b"]
+
     ## Test `zone` argument
 
     def test_zone_no_zone_set(self):

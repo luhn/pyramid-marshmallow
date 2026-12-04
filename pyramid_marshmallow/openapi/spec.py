@@ -170,9 +170,9 @@ def create_spec(registry, zone=None, merge=None):
     :param merge:  A YAML file, or a list of them, to merge into the spec
         before those in the ``openapi.merge`` setting.
     :returns:  The spec, as a dict.
-    :raises ValueError:  If a required setting is missing, or if
+    :raises ValueError:  If a required setting is missing, if
         ``api_operation_id`` is a string on a view with multiple request
-        methods.
+        methods, or if two operations in the spec share an ``operationId``.
 
     """
     settings = registry.settings
@@ -204,6 +204,7 @@ def create_spec(registry, zone=None, merge=None):
     if plugin_hook:
         plugin_hook = name_resolver.maybe_resolve(plugin_hook)
         plugin_hook(registry, spec, marshmallow_plugin)
+    operation_ids = dict()
     for path, method, view in list_paths(registry.introspector):
         api_zone = view.get("api_zone")
         if api_zone is False:
@@ -231,6 +232,7 @@ def create_spec(registry, zone=None, merge=None):
         _set_tag(spec, op, view)
         final_op = utils.deepupdate(op, user_op)
         final_op = utils.deepupdate(final_op, view.get("api_spec", dict()))
+        _check_operation_id(operation_ids, final_op, path, method)
 
         # We are required to have some response, so make one up.
         if not final_op["responses"]:
@@ -262,6 +264,19 @@ def _set_operation_id(op, method, view):
             "operation ID."
         )
     op["operationId"] = operation_id
+
+
+def _check_operation_id(operation_ids, op, path, method):
+    operation_id = op.get("operationId")
+    if operation_id is None:
+        return
+    endpoint = f"{method.upper()} {path}"
+    if operation_id in operation_ids:
+        raise ValueError(
+            f"Duplicate operation ID {operation_id!r} for "
+            f"{operation_ids[operation_id]} and {endpoint}."
+        )
+    operation_ids[operation_id] = endpoint
 
 
 def _set_request_body(spec, op, view):

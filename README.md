@@ -252,6 +252,7 @@ A string on a view with multiple request methods raises an error when the spec i
 ```
 
 An `operationId` set in the docstring YAML or `api_spec` takes precedence over `api_operation_id`.
+If two endpoints in the same spec end up with the same operation ID, generating the spec raises an error.
 
 ## URL Traversal
 
