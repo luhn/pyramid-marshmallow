@@ -147,6 +147,8 @@ def create_spec(registry, zone=None, merge=None):
     parameters for ``GET`` views and the request body otherwise, and its
     ``marshal`` schema describes the response body.  Path parameters and
     tags come from the context's ``__params__`` and ``__tag__`` attributes.
+    The ``operationId`` comes from the view's ``api_operation_id`` argument,
+    either a string or a dict mapping HTTP methods to operation IDs.
     The YAML section of the docstring is then merged over the operation,
     followed by the view's ``api_spec`` argument.
 
@@ -168,7 +170,9 @@ def create_spec(registry, zone=None, merge=None):
     :param merge:  A YAML file, or a list of them, to merge into the spec
         before those in the ``openapi.merge`` setting.
     :returns:  The spec, as a dict.
-    :raises ValueError:  If a required setting is missing.
+    :raises ValueError:  If a required setting is missing, or if
+        ``api_operation_id`` is a string on a view with multiple request
+        methods.
 
     """
     settings = registry.settings
@@ -215,6 +219,7 @@ def create_spec(registry, zone=None, merge=None):
             op["summary"] = summary
         if descr:
             op["description"] = descr
+        _set_operation_id(op, method, view)
         _set_url_params(spec, op, view)
         if "validate" in view:
             if method == "get":
@@ -236,6 +241,27 @@ def create_spec(registry, zone=None, merge=None):
 
     json = spec.to_dict()
     return _perform_merges(json, merge, settings.get("openapi.merge"))
+
+
+def _set_operation_id(op, method, view):
+    operation_id = view.get("api_operation_id")
+    if operation_id is None:
+        return
+    if isinstance(operation_id, dict):
+        by_method = {k.lower(): v for k, v in operation_id.items()}
+        if method in by_method:
+            op["operationId"] = by_method[method]
+        return
+    methods = view["request_methods"] or ["GET"]
+    if isinstance(methods, str):
+        methods = [methods]
+    if len(methods) > 1:
+        raise ValueError(
+            f"View {view['callable']!r} accepts multiple request methods, so "
+            "`api_operation_id` must be a dict mapping each method to an "
+            "operation ID."
+        )
+    op["operationId"] = operation_id
 
 
 def _set_request_body(spec, op, view):

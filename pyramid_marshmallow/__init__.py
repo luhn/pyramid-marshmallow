@@ -93,4 +93,4 @@ def view_api_spec(view, info):
     return view
 
 
-view_api_spec.options = ("api_spec", "api_zone")
+view_api_spec.options = ("api_spec", "api_zone", "api_operation_id")

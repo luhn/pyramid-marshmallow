@@ -704,6 +704,67 @@ class TestCreateSpec:
         self.add_view(view, request_method=("GET", "POST"))
         assert set(self.call()["paths"]["/widgets"]) == {"get", "post"}
 
+    ## Test `api_operation_id`
+
+    def test_operation_id_absent(self):
+        def view(request):
+            pass
+
+        self.add_view(view)
+        assert "operationId" not in self.call()["paths"]["/widgets"]["get"]
+
+    def test_operation_id_string(self):
+        def view(request):
+            pass
+
+        self.add_view(view, api_operation_id="listWidgets")
+        op = self.call()["paths"]["/widgets"]["get"]
+        assert op["operationId"] == "listWidgets"
+
+    def test_operation_id_string_single_method(self):
+        def view(request):
+            pass
+
+        self.add_view(view, request_method="POST", api_operation_id="create")
+        op = self.call()["paths"]["/widgets"]["post"]
+        assert op["operationId"] == "create"
+
+    def test_operation_id_string_multiple_methods(self):
+        def view(request):
+            pass
+
+        self.add_view(
+            view, request_method=("GET", "POST"), api_operation_id="widgets"
+        )
+        with pytest.raises(ValueError, match="api_operation_id"):
+            self.call()
+
+    def test_operation_id_dict(self):
+        def view(request):
+            pass
+
+        self.add_view(
+            view,
+            request_method=("GET", "POST", "PUT"),
+            api_operation_id={"GET": "getWidget", "post": "createWidget"},
+        )
+        ops = self.call()["paths"]["/widgets"]
+        assert ops["get"]["operationId"] == "getWidget"
+        assert ops["post"]["operationId"] == "createWidget"
+        assert "operationId" not in ops["put"]
+
+    def test_operation_id_overridden_by_api_spec(self):
+        def view(request):
+            pass
+
+        self.add_view(
+            view,
+            api_operation_id="listWidgets",
+            api_spec={"operationId": "override"},
+        )
+        op = self.call()["paths"]["/widgets"]["get"]
+        assert op["operationId"] == "override"
+
     ## Test `zone` argument
 
     def test_zone_no_zone_set(self):

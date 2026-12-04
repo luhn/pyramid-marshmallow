@@ -225,6 +225,34 @@ def create_widget(context, request):
     return HTTPCreated()
 ```
 
+### Operation IDs
+
+Set `api_operation_id` in `Configurator.add_view` or `@view_config` to give the endpoint an [operation ID](https://swagger.io/docs/specification/paths-and-operations/#operationid).
+
+```python
+@view_config(
+    context=WidgetResource,
+    request_method='get',
+    api_operation_id='getWidget',
+)
+```
+
+Operation IDs must be unique, so if a view accepts multiple request methods, pass a dictionary mapping each method to its operation ID instead.
+A string on a view with multiple request methods raises an error when the spec is generated.
+
+```python
+@view_config(
+    context=WidgetResource,
+    request_method=('put', 'patch'),
+    api_operation_id={
+        'put': 'replaceWidget',
+        'patch': 'updateWidget',
+    },
+)
+```
+
+An `operationId` set in the docstring YAML or `api_spec` takes precedence over `api_operation_id`.
+
 ## URL Traversal
 
 If you're using Pyramid's URL traversal, the generated spec may be mostly empty.
