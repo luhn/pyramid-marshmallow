@@ -56,12 +56,10 @@ def generate(args):
         sys.stdout.write(output)
         sys.stdout.write("\n")
     else:
-        with open(args.output, "wb") as fh:
-            if isinstance(output, str):
-                output = output.encode("utf8")
+        with open(args.output, "w", encoding="utf8") as fh:
             fh.write(output)
         sys.stdout.write("Spec generated\n")
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     sys.exit(main())

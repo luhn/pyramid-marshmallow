@@ -39,7 +39,6 @@ def serve(args):
     server = waitress.create_server(wsgi_app, host=args.host, port=args.port)
     print(f"Starting server on {args.host}:{args.port}")  # noqa: T201
     server.run()
-    return 1
 
 
 def create_wsgi_app(args, registry):
@@ -67,5 +66,5 @@ def create_wsgi_app(args, registry):
     return config.make_wsgi_app()
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     sys.exit(main())

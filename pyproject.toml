@@ -84,6 +84,10 @@ filterwarnings = [
 [tool.coverage.run]
 source = ["pyramid_marshmallow"]
 branch = true
+# Measure the CLI integration tests, which run in subprocesses.  They are
+# stopped with SIGTERM, so data must also be saved on SIGTERM.
+patch = ["subprocess"]
+sigterm = true
 
 [tool.coverage.report]
 show_missing = true

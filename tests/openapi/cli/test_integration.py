@@ -202,6 +202,12 @@ class TestGenerateSpec:
         write_merge(merge, "Two")
         wait_for(lambda: description() == "Two", message="regenerated spec")
 
+    def test_watch_no_merge(self, watcher):
+        output = self.tmp_path / "spec.json"
+        watcher.start("generate-spec", APP, "--output", str(output))
+        spec = wait_for(lambda: json.loads(output.read_text()), message="spec")
+        assert spec["info"]["title"] == "Widgets"
+
 
 class TestServeSpec:
     @pytest.fixture(autouse=True)
@@ -270,3 +276,7 @@ class TestServeSpec:
             lambda: self.spec(url)["info"]["description"] == "Two",
             message="reloaded server",
         )
+
+    def test_watch_no_merge(self, watcher):
+        url = self.serve(start=watcher.start)
+        assert self.spec(url)["info"]["title"] == "Widgets"
