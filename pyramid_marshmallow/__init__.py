@@ -11,6 +11,32 @@ def includeme(config):
     config.add_view_deriver(view_validator)
     config.add_view_deriver(view_marshaller, under="rendered_view", over=VIEW)
     config.add_view_deriver(view_api_spec)
+    config.add_directive("add_openapi_schema", add_openapi_schema)
+
+
+def add_openapi_schema(config, schema, name=None, zone=None):
+    """
+    Add a schema to the ``components.schemas`` section of the OpenAPI spec,
+    even if it isn't attached to any view.
+
+    :param schema:  A schema instance, schema class, or dictionary, as
+        accepted by :func:`ensure_schema`.
+    :param name:  The name of the schema in the spec.  Defaults to the
+        schema's class name, stripped of any ``Schema`` suffix.  Required for
+        schemas that cannot be named, such as those made from a dictionary.
+    :param zone:  The schema's zone, as with ``api_zone`` on views.
+        ``False`` excludes the schema from every spec.
+
+    """
+    ensure_schema(schema)
+
+    def register():
+        config.registry.setdefault("openapi.schemas", []).append(
+            (schema, name, zone)
+        )
+
+    discriminator = ("openapi schema", name) if name is not None else None
+    config.action(discriminator, register)
 
 
 def make_schema(schema=None, **kwargs):

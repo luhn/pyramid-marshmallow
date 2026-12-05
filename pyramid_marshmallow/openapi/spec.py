@@ -152,6 +152,10 @@ def create_spec(registry, zone=None, merge=None):
     The YAML section of the docstring is then merged over the operation,
     followed by the view's ``api_spec`` argument.
 
+    Schemas added with ``config.add_openapi_schema`` are added to
+    ``components.schemas`` before any operations, so views using the same
+    schema reference the existing component.
+
     The spec is configured with these settings:
 
     - ``openapi.title``, ``openapi.version`` and ``openapi.openapi_version``
@@ -172,7 +176,8 @@ def create_spec(registry, zone=None, merge=None):
     :returns:  The spec, as a dict.
     :raises ValueError:  If a required setting is missing, if
         ``api_operation_id`` is a string on a view with multiple request
-        methods, or if two operations in the spec share an ``operationId``.
+        methods, if two operations in the spec share an ``operationId``, or
+        if a schema added with ``config.add_openapi_schema`` has no name.
 
     """
     settings = registry.settings
@@ -204,6 +209,7 @@ def create_spec(registry, zone=None, merge=None):
     if plugin_hook:
         plugin_hook = name_resolver.maybe_resolve(plugin_hook)
         plugin_hook(registry, spec, marshmallow_plugin)
+    _add_schemas(spec, registry, zone)
     operation_ids = dict()
     for path, method, view in list_paths(registry.introspector):
         api_zone = view.get("api_zone")
@@ -243,6 +249,23 @@ def create_spec(registry, zone=None, merge=None):
 
     json = spec.to_dict()
     return _perform_merges(json, merge, settings.get("openapi.merge"))
+
+
+def _add_schemas(spec, registry, zone):
+    for schema, name, schema_zone in registry.get("openapi.schemas", []):
+        if schema_zone is False:
+            continue
+        if zone is not None and zone != schema_zone:
+            continue
+        instance = ensure_schema(schema)
+        if name is None:
+            name = schema_name_resolver(instance)
+        if not name:
+            raise ValueError(
+                f"Cannot determine a name for schema {schema!r}.  Pass `name` "
+                "to `add_openapi_schema`."
+            )
+        spec.components.schema(name, schema=instance)
 
 
 def _set_operation_id(op, method, view):
