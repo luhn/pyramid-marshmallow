@@ -254,6 +254,25 @@ A string on a view with multiple request methods raises an error when the spec i
 An `operationId` set in the docstring YAML or `api_spec` takes precedence over `api_operation_id`.
 If two endpoints in the same spec end up with the same operation ID, generating the spec raises an error.
 
+### Standalone Schemas
+
+Schemas used in `validate` and `marshal` are added to the spec's `components.schemas` automatically.
+To add a schema that isn't attached to any view, such as one referenced from docstring YAML, use `config.add_openapi_schema`.
+
+```python
+config.add_openapi_schema(WidgetSchema)
+```
+
+The schema is named after its class with any `Schema` suffix removed, so `WidgetSchema` becomes `Widget` and can be referenced as `#/components/schemas/Widget`.
+Set `name` to choose a different name.
+You must set `name` when passing a dictionary instead of a schema class or instance.
+
+```python
+config.add_openapi_schema({'id': Integer()}, name='WidgetRef')
+```
+
+Like `api_zone`, you can set `zone` to only include the schema in that zone's spec, or `zone=False` to exclude it from all specs.
+
 ## URL Traversal
 
 If you're using Pyramid's URL traversal, the generated spec may be mostly empty.
