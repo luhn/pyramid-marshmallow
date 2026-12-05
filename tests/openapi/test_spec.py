@@ -851,7 +851,7 @@ class TestCreateSpec:
         "schema_zone,zone,included",
         [
             (None, None, True),
-            (None, "public", True),
+            (None, "public", False),
             ("public", None, True),
             ("public", "public", True),
             ("public", "internal", False),

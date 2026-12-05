@@ -271,7 +271,10 @@ You must set `name` when passing a dictionary instead of a schema class or insta
 config.add_openapi_schema({'id': Integer()}, name='WidgetRef')
 ```
 
-Like `api_zone`, you can set `zone` to only include the schema in that zone's spec, or `zone=False` to exclude it from all specs.
+Set `zone` to assign the schema to a zone, the same way `api_zone` works for endpoints.
+Without `--zone`, every schema is included regardless of its zone.
+With `--zone`, only schemas assigned to that zone are included.
+Set `zone=False` to exclude the schema from every spec.
 
 ## URL Traversal
 

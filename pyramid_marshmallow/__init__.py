@@ -24,7 +24,7 @@ def add_openapi_schema(config, schema, name=None, zone=None):
     :param name:  The name of the schema in the spec.  Defaults to the
         schema's class name, stripped of any ``Schema`` suffix.  Required for
         schemas that cannot be named, such as those made from a dictionary.
-    :param zone:  If given, only include the schema in specs for this zone.
+    :param zone:  The schema's zone, as with ``api_zone`` on views.
         ``False`` excludes the schema from every spec.
 
     """
