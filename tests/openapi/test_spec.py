@@ -3,6 +3,7 @@ from unittest.mock import Mock, sentinel
 
 import pytest
 import yaml
+from apispec.exceptions import DuplicateComponentNameError
 from apispec.ext.marshmallow import MarshmallowPlugin
 from bs4 import BeautifulSoup
 from marshmallow import Schema, fields
@@ -794,6 +795,78 @@ class TestCreateSpec:
         self.add_view(view, path="/b")
         with pytest.raises(ValueError, match="Duplicate operation ID"):
             self.call()
+
+    ## Test `add_openapi_schema`
+
+    WIDGET_COMPONENT = {
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer"},
+            "name": {"type": "string"},
+        },
+        "additionalProperties": False,
+    }
+
+    def schemas(self, **kwargs):
+        return self.call(**kwargs).get("components", {}).get("schemas", {})
+
+    def test_schema_class(self):
+        self.config.add_openapi_schema(WidgetSchema)
+        assert self.schemas() == {"Widget": self.WIDGET_COMPONENT}
+
+    def test_schema_instance(self):
+        self.config.add_openapi_schema(WidgetSchema())
+        assert self.schemas() == {"Widget": self.WIDGET_COMPONENT}
+
+    def test_schema_name(self):
+        self.config.add_openapi_schema(WidgetSchema, name="Gadget")
+        assert self.schemas() == {"Gadget": self.WIDGET_COMPONENT}
+
+    def test_schema_dict(self):
+        self.config.add_openapi_schema(
+            {"id": fields.Integer(), "name": fields.String()}, name="Gadget"
+        )
+        assert self.schemas() == {"Gadget": self.WIDGET_COMPONENT}
+
+    def test_schema_dict_no_name(self):
+        self.config.add_openapi_schema({"id": fields.Integer()})
+        with pytest.raises(ValueError, match="Cannot determine a name"):
+            self.call()
+
+    def test_schema_duplicate_name(self):
+        self.config.add_openapi_schema(WidgetSchema)
+        self.config.add_openapi_schema({"id": fields.Integer()}, name="Widget")
+        with pytest.raises(DuplicateComponentNameError):
+            self.call()
+
+    def test_schema_shared_with_view(self):
+        def view(request):
+            pass
+
+        self.config.add_openapi_schema(WidgetSchema)
+        self.add_view(view, marshal=WidgetSchema)
+        spec = self.call()
+        assert spec["components"]["schemas"] == {
+            "Widget": self.WIDGET_COMPONENT
+        }
+        response = spec["paths"]["/widgets"]["get"]["responses"]["200"]
+        assert response["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/Widget"
+        }
+
+    @pytest.mark.parametrize(
+        "schema_zone,zone,included",
+        [
+            (None, None, True),
+            (None, "public", False),
+            ("public", None, True),
+            ("public", "public", True),
+            ("public", "internal", False),
+        ],
+    )
+    def test_schema_zone(self, schema_zone, zone, included):
+        self.config.add_openapi_schema(WidgetSchema, zone=schema_zone)
+        assert ("Widget" in self.schemas(zone=zone)) is included
 
     def test_operation_id_duplicate_across_zones(self):
         def view(request):

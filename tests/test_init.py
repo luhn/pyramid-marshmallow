@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 from marshmallow import Schema, ValidationError, fields
+from pyramid.config import Configurator
 from pyramid.httpexceptions import HTTPNoContent
 from pyramid.response import Response
 from pyramid.testing import DummyRequest
@@ -336,3 +337,25 @@ class TestViewMarshaller:
         wrapped = self.wrap(marshal=AlbumSchema())
         response = HTTPNoContent()
         assert self.call(wrapped, response) is response
+
+
+class TestAddOpenapiSchema:
+    @pytest.fixture(autouse=True)
+    def _setup(self):
+        self.config = Configurator()
+        self.config.include("pyramid_marshmallow")
+
+    def test_registers(self):
+        self.config.add_openapi_schema(AlbumSchema, name="Album", zone="a")
+        self.config.commit()
+        assert self.config.registry["openapi.schemas"] == [
+            (AlbumSchema, "Album", "a"),
+        ]
+
+    def test_invalid_type(self):
+        with pytest.raises(TypeError):
+            self.config.add_openapi_schema("not a schema")
+
+    def test_zone_false(self):
+        with pytest.raises(ValueError, match="zone=False"):
+            self.config.add_openapi_schema(AlbumSchema, zone=False)
