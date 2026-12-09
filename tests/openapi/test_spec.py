@@ -3,6 +3,7 @@ from unittest.mock import Mock, sentinel
 
 import pytest
 import yaml
+from apispec.exceptions import DuplicateComponentNameError
 from apispec.ext.marshmallow import MarshmallowPlugin
 from bs4 import BeautifulSoup
 from marshmallow import Schema, fields
@@ -830,6 +831,14 @@ class TestCreateSpec:
     def test_schema_dict_no_name(self):
         self.config.add_openapi_schema({"id": fields.Integer()})
         with pytest.raises(ValueError, match="Cannot determine a name"):
+            self.call()
+
+    def test_schema_duplicate_name(self):
+        self.config.add_openapi_schema(WidgetSchema)
+        self.config.add_openapi_schema(
+            {"id": fields.Integer()}, name="Widget"
+        )
+        with pytest.raises(DuplicateComponentNameError):
             self.call()
 
     def test_schema_shared_with_view(self):

@@ -5,7 +5,6 @@ from unittest.mock import Mock
 import pytest
 from marshmallow import Schema, ValidationError, fields
 from pyramid.config import Configurator
-from pyramid.exceptions import ConfigurationConflictError
 from pyramid.httpexceptions import HTTPNoContent
 from pyramid.response import Response
 from pyramid.testing import DummyRequest
@@ -360,15 +359,3 @@ class TestAddOpenapiSchema:
     def test_zone_false(self):
         with pytest.raises(ValueError, match="zone=False"):
             self.config.add_openapi_schema(AlbumSchema, zone=False)
-
-    def test_name_conflict(self):
-        self.config.add_openapi_schema(AlbumSchema, name="Album")
-        self.config.add_openapi_schema({"a": fields.Str()}, name="Album")
-        with pytest.raises(ConfigurationConflictError):
-            self.config.commit()
-
-    def test_no_name_no_conflict(self):
-        self.config.add_openapi_schema(AlbumSchema)
-        self.config.add_openapi_schema(AlbumSchema)
-        self.config.commit()
-        assert len(self.config.registry["openapi.schemas"]) == 2

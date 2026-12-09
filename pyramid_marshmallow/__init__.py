@@ -41,8 +41,7 @@ def add_openapi_schema(config, schema, name=None, zone=None):
             (schema, name, zone)
         )
 
-    discriminator = ("openapi schema", name) if name is not None else None
-    config.action(discriminator, register)
+    config.action(None, register)
 
 
 def make_schema(schema=None, **kwargs):
