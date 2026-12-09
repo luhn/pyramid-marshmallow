@@ -2,11 +2,12 @@ import functools
 import html
 import importlib.resources
 import json
+import re
 
 from pyramid.path import DottedNameResolver
 from zope.interface import Interface, implementer
 
-from pyramid_marshmallow import ensure_schema
+from pyramid_marshmallow import ApiParamsPredicate, ensure_schema
 
 try:
     import yaml
@@ -20,6 +21,15 @@ except ImportError:  # pragma: no cover
         "You must have the `apispec` package installed to use this feature.  "
         "You can install it with `pip install pyramid_marshmallow[openapi]."
     )
+
+
+# Matches a ``{name}`` or ``{name:regex}`` placeholder in a route pattern.
+# Copied from ``pyramid.urldispatch.route_re``.
+PLACEHOLDER_RE = re.compile(r"(\{[_a-zA-Z][^{}]*(?:\{[^{}]*\}[^{}]*)*\})")
+
+
+def _placeholder_name(placeholder):
+    return placeholder[1:-1].split(":", 1)[0].strip()
 
 
 def schema_name_resolver(schema):
@@ -52,7 +62,8 @@ def list_paths(introspector):
     tuple for each HTTP method each view accepts.
 
     ``path`` is the URL path for the view:  the route pattern for URL dispatch
-    views, or ``context.__path__ + "/" + view_name`` for traversal views.
+    views, with any ``{name:regex}`` placeholders reduced to ``{name}``, or
+    ``context.__path__ + "/" + view_name`` for traversal views.
     Views for which no path can be determined are skipped.
 
     ``method`` is the lowercase HTTP method.  Views without a
@@ -76,7 +87,10 @@ def list_paths(introspector):
 def _make_path(introspector, introspectable):
     if introspectable["route_name"]:
         route = introspector.get("routes", introspectable["route_name"])
-        return route["pattern"]
+        return PLACEHOLDER_RE.sub(
+            lambda m: "{" + _placeholder_name(m.group(0)) + "}",
+            route["pattern"],
+        )
     elif introspectable["context"]:
         context = introspectable["context"]
         base = getattr(context, "__path__", None)
@@ -147,6 +161,9 @@ def create_spec(registry, zone=None, merge=None):
     parameters for ``GET`` views and the request body otherwise, and its
     ``marshal`` schema describes the response body.  Path parameters and
     tags come from the context's ``__params__`` and ``__tag__`` attributes.
+    For URL dispatch, path parameters come from the route's ``api_params``
+    argument.  Any path placeholder left undeclared after all merges is
+    documented as a required string parameter.
     The ``operationId`` comes from the view's ``api_operation_id`` argument,
     either a string or a dict mapping HTTP methods to operation IDs.
     The YAML section of the docstring is then merged over the operation,
@@ -228,6 +245,9 @@ def create_spec(registry, zone=None, merge=None):
             op["description"] = descr
         _set_operation_id(op, method, view)
         _set_url_params(spec, op, view)
+        _set_route_params(
+            op, view, registry.introspector, marshmallow_plugin.converter
+        )
         if "validate" in view:
             if method == "get":
                 _set_query_params(spec, op, view)
@@ -239,6 +259,7 @@ def create_spec(registry, zone=None, merge=None):
         final_op = utils.deepupdate(op, user_op)
         final_op = utils.deepupdate(final_op, view.get("api_spec", dict()))
         _check_operation_id(operation_ids, final_op, path, method)
+        _fill_path_params(final_op, path)
 
         # We are required to have some response, so make one up.
         if not final_op["responses"]:
@@ -339,6 +360,48 @@ def _set_url_params(spec, op, view):
         param["in"] = "path"
         param["required"] = True
     op["parameters"].extend(params)
+
+
+def _set_route_params(op, view, introspector, converter):
+    route_name = view["route_name"]
+    if not route_name:
+        return
+    route = introspector.get("routes", route_name)["object"]
+    for predicate in route.predicates:
+        if isinstance(predicate, ApiParamsPredicate):
+            break
+    else:
+        return
+    if isinstance(predicate.val, (list, tuple)):
+        params = [dict(param) for param in predicate.val]
+    else:
+        params = converter.schema2parameters(
+            ensure_schema(predicate.val), location="path"
+        )
+    for param in params:
+        param["in"] = "path"
+        param["required"] = True
+    op["parameters"].extend(params)
+
+
+def _fill_path_params(op, path):
+    params = op.setdefault("parameters", [])
+    declared = {
+        param.get("name") for param in params if param.get("in") == "path"
+    }
+    for placeholder in PLACEHOLDER_RE.findall(path):
+        name = _placeholder_name(placeholder)
+        if name in declared:
+            continue
+        declared.add(name)
+        params.append(
+            {
+                "name": name,
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        )
 
 
 def _set_tag(spec, op, view):

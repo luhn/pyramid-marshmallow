@@ -12,6 +12,32 @@ def includeme(config):
     config.add_view_deriver(view_marshaller, under="rendered_view", over=VIEW)
     config.add_view_deriver(view_api_spec)
     config.add_directive("add_openapi_schema", add_openapi_schema)
+    config.add_route_predicate("api_params", ApiParamsPredicate)
+
+
+class ApiParamsPredicate:
+    """
+    A route predicate for documenting a route's path parameters in the
+    OpenAPI spec, as ``config.add_route(name, pattern, api_params=...)``.
+
+    The value is a schema instance, schema class, or dictionary, as accepted
+    by :func:`ensure_schema`, or a list of OpenAPI parameter objects.  It is
+    only used to generate the spec and never affects route matching.
+
+    """
+
+    def __init__(self, val, config):
+        if not isinstance(val, (list, tuple)):
+            ensure_schema(val)
+        self.val = val
+
+    def text(self):
+        return f"api_params = {self.val!r}"
+
+    phash = text
+
+    def __call__(self, info, request):
+        return True
 
 
 def add_openapi_schema(config, schema, name=None, zone=None):

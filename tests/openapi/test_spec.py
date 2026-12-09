@@ -599,6 +599,136 @@ class TestCreateSpec:
             },
         ]
 
+    def add_route_view(self, pattern, **route_kwargs):
+        def view(request):
+            pass
+
+        self.config.add_route("widget", pattern, **route_kwargs)
+        self.config.add_view(view, route_name="widget")
+
+    def test_route_params_schema(self):
+        class ParamsSchema(Schema):
+            widget_id = fields.Int(data_key="widgetId")
+            slug = fields.Str()
+
+        self.add_route_view(
+            "/widgets/{widgetId}/{slug}", api_params=ParamsSchema
+        )
+        op = self.call()["paths"]["/widgets/{widgetId}/{slug}"]["get"]
+        assert op["parameters"] == [
+            {
+                "in": "path",
+                "name": "widgetId",
+                "required": True,
+                "schema": {"type": "integer"},
+            },
+            {
+                "in": "path",
+                "name": "slug",
+                "required": True,
+                "schema": {"type": "string"},
+            },
+        ]
+
+    def test_route_params_list(self):
+        params = [{"name": "widgetId", "schema": {"type": "integer"}}]
+        self.add_route_view("/widgets/{widgetId}", api_params=params)
+        op = self.call()["paths"]["/widgets/{widgetId}"]["get"]
+        assert op["parameters"] == [
+            {
+                "name": "widgetId",
+                "schema": {"type": "integer"},
+                "in": "path",
+                "required": True,
+            },
+        ]
+        assert params == [{"name": "widgetId", "schema": {"type": "integer"}}]
+
+    def test_route_other_predicates(self):
+        self.add_route_view("/widgets", request_method="GET")
+        op = self.call()["paths"]["/widgets"]["get"]
+        assert op["parameters"] == []
+
+    def test_fill_path_params(self):
+        self.add_route_view("/widgets/{widgetId}")
+        op = self.call()["paths"]["/widgets/{widgetId}"]["get"]
+        assert op["parameters"] == [
+            {
+                "name": "widgetId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string"},
+            },
+        ]
+
+    def test_fill_path_params_partial(self):
+        self.add_route_view(
+            "/widgets/{widgetId}/parts/{partId}",
+            api_params=[{"name": "widgetId", "schema": {"type": "integer"}}],
+        )
+        path = "/widgets/{widgetId}/parts/{partId}"
+        op = self.call()["paths"][path]["get"]
+        assert [p["name"] for p in op["parameters"]] == ["widgetId", "partId"]
+        assert op["parameters"][0]["schema"] == {"type": "integer"}
+        assert op["parameters"][1]["schema"] == {"type": "string"}
+
+    def test_fill_path_params_traversal(self):
+        class Context:
+            __path__ = "/widgets/{widgetId}"
+
+        def view(request):
+            pass
+
+        self.config.add_view(view, context=Context)
+        op = self.call()["paths"]["/widgets/{widgetId}/"]["get"]
+        assert [p["name"] for p in op["parameters"]] == ["widgetId"]
+
+    def test_route_pattern_regex(self):
+        self.add_route_view(r"/widgets/{widgetId:\d{1,5}}")
+        paths = self.call()["paths"]
+        assert list(paths) == ["/widgets/{widgetId}"]
+        params = paths["/widgets/{widgetId}"]["get"]["parameters"]
+        assert [p["name"] for p in params] == ["widgetId"]
+
+    def test_fill_path_params_after_docstring(self):
+        def view(request):
+            """
+            Get a widget.
+
+            ---
+            parameters:
+                - name: widgetId
+                  in: path
+                  required: true
+                  schema:
+                      type: integer
+                - name: q
+                  in: query
+            """
+
+        self.config.add_route(
+            "widget",
+            "/widgets/{widgetId}/{slug}",
+            api_params=[{"name": "slug"}],
+        )
+        self.config.add_view(view, route_name="widget")
+        op = self.call()["paths"]["/widgets/{widgetId}/{slug}"]["get"]
+        assert op["parameters"] == [
+            {
+                "name": "widgetId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "integer"},
+            },
+            {"name": "q", "in": "query"},
+            {
+                "name": "slug",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string"},
+            },
+        ]
+
     def test_tag_name(self):
         class Context:
             __path__ = "/widgets"
