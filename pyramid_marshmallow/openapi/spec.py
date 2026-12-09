@@ -253,8 +253,6 @@ def create_spec(registry, zone=None, merge=None):
 
 def _add_schemas(spec, registry, zone):
     for schema, name, schema_zone in registry.get("openapi.schemas", []):
-        if schema_zone is False:
-            continue
         if zone is not None and zone != schema_zone:
             continue
         instance = ensure_schema(schema)

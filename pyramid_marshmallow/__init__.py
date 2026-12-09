@@ -25,9 +25,15 @@ def add_openapi_schema(config, schema, name=None, zone=None):
         schema's class name, stripped of any ``Schema`` suffix.  Required for
         schemas that cannot be named, such as those made from a dictionary.
     :param zone:  The schema's zone, as with ``api_zone`` on views.
-        ``False`` excludes the schema from every spec.
+    :raises ValueError:  If ``zone`` is ``False``.  Unlike views, a schema
+        only exists to be in the spec, so to exclude one, don't add it.
 
     """
+    if zone is False:
+        raise ValueError(
+            "`zone=False` is not supported by `add_openapi_schema`.  To "
+            "exclude a schema from the spec, don't add it."
+        )
     ensure_schema(schema)
 
     def register():

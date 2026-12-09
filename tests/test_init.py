@@ -357,6 +357,10 @@ class TestAddOpenapiSchema:
         with pytest.raises(TypeError):
             self.config.add_openapi_schema("not a schema")
 
+    def test_zone_false(self):
+        with pytest.raises(ValueError, match="zone=False"):
+            self.config.add_openapi_schema(AlbumSchema, zone=False)
+
     def test_name_conflict(self):
         self.config.add_openapi_schema(AlbumSchema, name="Album")
         self.config.add_openapi_schema({"a": fields.Str()}, name="Album")

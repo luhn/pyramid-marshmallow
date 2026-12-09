@@ -274,7 +274,7 @@ config.add_openapi_schema({'id': Integer()}, name='WidgetRef')
 Set `zone` to assign the schema to a zone, the same way `api_zone` works for endpoints.
 Without `--zone`, every schema is included regardless of its zone.
 With `--zone`, only schemas assigned to that zone are included.
-Set `zone=False` to exclude the schema from every spec.
+Unlike `api_zone`, `zone=False` isn't supported; to leave a schema out of the spec, don't add it.
 
 ## URL Traversal
 

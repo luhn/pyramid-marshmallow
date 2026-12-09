@@ -855,8 +855,6 @@ class TestCreateSpec:
             ("public", None, True),
             ("public", "public", True),
             ("public", "internal", False),
-            (False, None, False),
-            (False, "public", False),
         ],
     )
     def test_schema_zone(self, schema_zone, zone, included):
