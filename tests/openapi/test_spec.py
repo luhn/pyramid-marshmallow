@@ -835,9 +835,7 @@ class TestCreateSpec:
 
     def test_schema_duplicate_name(self):
         self.config.add_openapi_schema(WidgetSchema)
-        self.config.add_openapi_schema(
-            {"id": fields.Integer()}, name="Widget"
-        )
+        self.config.add_openapi_schema({"id": fields.Integer()}, name="Widget")
         with pytest.raises(DuplicateComponentNameError):
             self.call()
 
