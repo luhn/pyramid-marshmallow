@@ -9,8 +9,10 @@ from pyramid.httpexceptions import HTTPNoContent
 from pyramid.response import Response
 from pyramid.testing import DummyRequest
 from webob.multidict import MultiDict
+from webtest import TestApp
 
 from pyramid_marshmallow import (
+    ApiParamsPredicate,
     ensure_schema,
     make_schema,
     process_schema,
@@ -359,3 +361,36 @@ class TestAddOpenapiSchema:
     def test_zone_false(self):
         with pytest.raises(ValueError, match="zone=False"):
             self.config.add_openapi_schema(AlbumSchema, zone=False)
+
+
+class TestApiParamsPredicate:
+    @pytest.fixture(autouse=True)
+    def _setup(self):
+        self.config = Configurator()
+        self.config.include("pyramid_marshmallow")
+
+    @pytest.mark.parametrize(
+        "val", [AlbumSchema, AlbumSchema(), {"id": fields.Int()}, []]
+    )
+    def test_always_matches(self, val):
+        predicate = ApiParamsPredicate(val, self.config)
+        assert predicate.val is val
+        assert predicate({}, DummyRequest()) is True
+
+    def test_text(self):
+        predicate = ApiParamsPredicate([{"name": "id"}], self.config)
+        assert predicate.text() == "api_params = [{'name': 'id'}]"
+        assert predicate.phash() == predicate.text()
+
+    def test_invalid_type(self):
+        with pytest.raises(TypeError):
+            ApiParamsPredicate("not a schema", self.config)
+
+    def test_route_matches(self):
+        def view(request):
+            return Response(request.matchdict["id"])
+
+        self.config.add_route("album", "/albums/{id}", api_params=AlbumSchema)
+        self.config.add_view(view, route_name="album")
+        app = TestApp(self.config.make_wsgi_app())
+        assert app.get("/albums/5").text == "5"

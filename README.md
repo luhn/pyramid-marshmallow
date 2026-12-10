@@ -276,6 +276,49 @@ Without `--zone`, every schema is included regardless of its zone.
 With `--zone`, only schemas assigned to that zone are included.
 Unlike `api_zone`, `zone=False` isn't supported; to leave a schema out of the spec, don't add it.
 
+## URL Dispatch
+
+Views attached to a route are added to the spec under the route's pattern.
+To document the route's path parameters, set `api_params` in `Configurator.add_route`.
+This can be a Marshmallow schema, in which case each field becomes a path parameter.
+
+```python
+class WidgetParams(Schema):
+    widget_id = Integer(
+        data_key='widgetId',
+        metadata={'description': 'The widget ID.'},
+    )
+
+
+config.add_route('widget', '/widgets/{widgetId}', api_params=WidgetParams)
+```
+
+As with `validate` and `marshal`, you can pass a dictionary of fields instead, and pyramid-marshmallow will turn it into a schema for you.
+The parameters are documented inline, without adding a schema to `components.schemas`.
+
+```python
+config.add_route('widget', '/widgets/{widgetId}', api_params={
+    'widgetId': Integer(metadata={'description': 'The widget ID.'}),
+})
+```
+
+You can also pass a list of [parameter objects](https://swagger.io/specification/#parameter-object), the same as `__params__` for URL traversal.
+
+```python
+config.add_route('widget', '/widgets/{widgetId}', api_params=[{
+    'name': 'widgetId',
+    'schema': {
+        'type': 'integer',
+    },
+}])
+```
+
+Path parameters are always marked as required.
+`api_params` is only used for documentation:  it doesn't affect route matching and doesn't validate `request.matchdict`.
+
+Placeholders with a regular expression, such as `{widgetId:\d+}`, appear in the spec as `{widgetId}`.
+Any path parameter you don't document, with `api_params` or otherwise, is added to the spec as a required string.
+
 ## URL Traversal
 
 If you're using Pyramid's URL traversal, the generated spec may be mostly empty.

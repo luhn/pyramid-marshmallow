@@ -130,6 +130,156 @@ class TestTraversalApp:
         }
 
 
+class TestUrlDispatchApp:
+    @pytest.fixture(autouse=True)
+    def _setup(self):
+        config = Configurator(
+            settings={
+                "openapi.title": "Albums",
+                "openapi.version": "1.0.0",
+                "openapi.openapi_version": "3.0.2",
+            }
+        )
+        config.include("tests.pkgs.urldispatch")
+        config.commit()
+        self.spec = create_spec(config.registry)
+        self.app = TestApp(config.make_wsgi_app())
+
+    def test_paths(self):
+        assert sorted(self.spec["paths"]) == [
+            "/album/{albumId}",
+            "/album/{albumId}/like",
+            "/album/{albumId}/track/{trackNumber}",
+            "/artist/{artistId}",
+        ]
+
+    def test_schemas(self):
+        # Parameter schemas are documented inline, not as components.
+        assert list(self.spec["components"]["schemas"]) == ["Album"]
+
+    def test_schema_params(self):
+        assert self.spec["paths"]["/album/{albumId}"] == {
+            "get": {
+                "summary": "Get an album.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "albumId",
+                        "description": "The ID of the album.",
+                        "required": True,
+                        "schema": {"type": "integer"},
+                    },
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Album",
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+            "post": {
+                "summary": "Update an album.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "albumId",
+                        "description": "The ID of the album.",
+                        "required": True,
+                        "schema": {"type": "integer"},
+                    },
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {"$ref": "#/components/schemas/Album"},
+                        },
+                    },
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Album",
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        }
+
+    def test_dict_params(self):
+        path = "/album/{albumId}/track/{trackNumber}"
+        assert self.spec["paths"][path]["get"]["parameters"] == [
+            {
+                "in": "path",
+                "name": "albumId",
+                "description": "The ID of the album.",
+                "required": True,
+                "schema": {"type": "integer"},
+            },
+            {
+                "in": "path",
+                "name": "trackNumber",
+                "description": "The track's position.",
+                "required": True,
+                "schema": {"type": "integer"},
+            },
+        ]
+
+    def test_list_params(self):
+        op = self.spec["paths"]["/artist/{artistId}"]["get"]
+        assert op["parameters"] == [
+            {
+                "name": "artistId",
+                "description": "The artist's slug.",
+                "schema": {"type": "string", "pattern": "^[a-z-]+$"},
+                "in": "path",
+                "required": True,
+            },
+        ]
+
+    def test_undeclared_params(self):
+        op = self.spec["paths"]["/album/{albumId}/like"]["post"]
+        assert op["parameters"] == [
+            {
+                "name": "albumId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string"},
+            },
+        ]
+        assert list(op["responses"]) == ["201"]
+
+    def test_requests(self):
+        assert self.app.get("/album/5").json == {
+            "id": 5,
+            "title": "Hunky Dory",
+            "release_date": "1971-12-17",
+        }
+        assert self.app.post_json("/album/5", {"title": "Low"}).json == {
+            "id": 5,
+            "title": "Low",
+        }
+        self.app.get("/album/hunky-dory", status=404)
+        assert self.app.get("/album/5/track/3").json == {
+            "album": 5,
+            "track": 3,
+        }
+        assert self.app.get("/artist/david-bowie").json == {
+            "artist": "david-bowie",
+        }
+        self.app.post("/album/5/like", status=201)
+
+
 class TestSpecViews:
     @pytest.fixture(autouse=True)
     def _setup(self):
