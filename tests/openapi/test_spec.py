@@ -630,6 +630,26 @@ class TestCreateSpec:
             },
         ]
 
+    def test_route_params_dict(self):
+        self.add_route_view(
+            "/widgets/{widgetId}",
+            api_params={
+                "widgetId": fields.Int(metadata={"description": "The widget."})
+            },
+        )
+        spec = self.call()
+        op = spec["paths"]["/widgets/{widgetId}"]["get"]
+        assert op["parameters"] == [
+            {
+                "in": "path",
+                "name": "widgetId",
+                "required": True,
+                "description": "The widget.",
+                "schema": {"type": "integer"},
+            },
+        ]
+        assert "schemas" not in spec.get("components", {})
+
     def test_route_params_list(self):
         params = [{"name": "widgetId", "schema": {"type": "integer"}}]
         self.add_route_view("/widgets/{widgetId}", api_params=params)

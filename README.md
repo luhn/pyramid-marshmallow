@@ -280,14 +280,26 @@ Unlike `api_zone`, `zone=False` isn't supported; to leave a schema out of the sp
 
 Views attached to a route are added to the spec under the route's pattern.
 To document the route's path parameters, set `api_params` in `Configurator.add_route`.
-This can be a Marshmallow schema (or a dictionary of fields), in which case each field becomes a path parameter.
+This can be a Marshmallow schema, in which case each field becomes a path parameter.
 
 ```python
 class WidgetParams(Schema):
-    widget_id = Integer(data_key='widgetId', description='The widget ID.')
+    widget_id = Integer(
+        data_key='widgetId',
+        metadata={'description': 'The widget ID.'},
+    )
 
 
 config.add_route('widget', '/widgets/{widgetId}', api_params=WidgetParams)
+```
+
+As with `validate` and `marshal`, you can pass a dictionary of fields instead, and pyramid-marshmallow will turn it into a schema for you.
+The parameters are documented inline, without adding a schema to `components.schemas`.
+
+```python
+config.add_route('widget', '/widgets/{widgetId}', api_params={
+    'widgetId': Integer(metadata={'description': 'The widget ID.'}),
+})
 ```
 
 You can also pass a list of [parameter objects](https://swagger.io/specification/#parameter-object), the same as `__params__` for URL traversal.
